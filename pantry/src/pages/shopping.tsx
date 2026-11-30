@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Layout } from "@/components/layout";
 import {
   useGetNeedsRestock,
@@ -17,9 +17,42 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Plus, CheckCircle2, Circle, Trash2, Package } from "lucide-react";
+import { Plus, CheckCircle2, Circle, Trash2, Package, ShoppingBasket } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/error-state";
+
+function ShoppingRow({
+  item,
+  onToggle,
+  onDelete,
+}: {
+  item: { id: number; name: string; checked: boolean };
+  onToggle: (id: number, checked: boolean) => void;
+  onDelete: (id: number) => void;
+}) {
+  return (
+    <li className="flex items-center gap-3 p-3 bg-card border border-card-border rounded-xl shadow-sm">
+      <button
+        onClick={() => onToggle(item.id, item.checked)}
+        aria-label={item.checked ? `Uncheck ${item.name}` : `Check off ${item.name}`}
+        aria-pressed={item.checked}
+        className="text-primary hover:text-primary/80 transition-colors -m-3 p-3 rounded-full"
+      >
+        {item.checked ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5 text-muted-foreground" />}
+      </button>
+      <span className={`flex-1 font-medium ${item.checked ? "line-through text-muted-foreground" : "text-foreground"}`}>
+        {item.name}
+      </span>
+      <button
+        onClick={() => onDelete(item.id)}
+        aria-label={`Delete ${item.name}`}
+        className="text-muted-foreground hover:text-destructive transition-colors -m-3 p-3 rounded-full"
+      >
+        <Trash2 className="w-4 h-4" />
+      </button>
+    </li>
+  );
+}
 
 export default function Shopping() {
   const queryClient = useQueryClient();
@@ -49,25 +82,51 @@ export default function Shopping() {
     );
   };
 
+  type ShoppingRow = { id: number; name: string; checked: boolean };
+  const listKey = getListShoppingItemsQueryKey();
+  const patchList = (fn: (rows: ShoppingRow[]) => ShoppingRow[]) =>
+    queryClient.setQueryData(listKey, (old: unknown) =>
+      Array.isArray(old) ? fn(old as ShoppingRow[]) : old,
+    );
+  const refresh = () => queryClient.invalidateQueries({ queryKey: listKey });
+
   const handleToggleCustom = (id: number, checked: boolean) => {
+    patchList((rows) => rows.map((r) => (r.id === id ? { ...r, checked: !checked } : r)));
     updateItem.mutate(
       { id, data: { checked: !checked } },
       {
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: getListShoppingItemsQueryKey() }),
-        onError: () => toast.error("Failed to update item"),
+        onSettled: refresh,
+        onError: () => toast.error("Couldn't update that item. Reverted."),
       }
     );
   };
 
   const handleDeleteCustom = (id: number) => {
+    patchList((rows) => rows.filter((r) => r.id !== id));
     deleteItem.mutate(
       { id },
       {
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: getListShoppingItemsQueryKey() }),
-        onError: () => toast.error("Failed to delete item"),
+        onSettled: refresh,
+        onError: () => toast.error("Couldn't delete that item. Reverted."),
       }
     );
   };
+
+  const handleClearChecked = async () => {
+    const ids = (customItems.data ?? []).filter((i) => i.checked).map((i) => i.id);
+    if (ids.length === 0) return;
+    patchList((rows) => rows.filter((r) => !r.checked));
+    const results = await Promise.allSettled(ids.map((id) => deleteItem.mutateAsync({ id })));
+    const failed = results.filter((r) => r.status === "rejected").length;
+    if (failed > 0) toast.error(`Couldn't clear ${failed} item${failed > 1 ? "s" : ""}. Restored.`);
+    else toast.success(`Cleared ${ids.length} item${ids.length > 1 ? "s" : ""}`);
+    refresh();
+  };
+
+  const { toBuy, inBasket } = useMemo(() => {
+    const rows = customItems.data ?? [];
+    return { toBuy: rows.filter((r) => !r.checked), inBasket: rows.filter((r) => r.checked) };
+  }, [customItems.data]);
 
   const handleMarkRestocked = (id: number, name: string) => {
     updateStatus.mutate(
@@ -173,27 +232,43 @@ export default function Shopping() {
               <Skeleton className="h-12 w-full rounded-xl" />
             </div>
           ) : customItems.data && customItems.data.length > 0 ? (
-            <div className="space-y-2">
-              {customItems.data.map((item) => (
-                <div 
-                  key={item.id} 
-                  className={`flex items-center gap-3 p-3 bg-card border border-card-border rounded-xl shadow-sm transition-opacity ${item.checked ? 'opacity-50' : ''}`}
-                >
-                  <button onClick={() => handleToggleCustom(item.id, item.checked)} aria-label={item.checked ? `Uncheck ${item.name}` : `Check off ${item.name}`} aria-pressed={item.checked} className="text-primary hover:text-primary/80 transition-colors -m-3 p-3 rounded-full">
-                    {item.checked ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5 text-muted-foreground" />}
-                  </button>
-                  <span className={`flex-1 font-medium ${item.checked ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
-                    {item.name}
-                  </span>
-                  <button
-                    onClick={() => handleDeleteCustom(item.id)}
-                    aria-label={`Delete ${item.name}`}
-                    className="text-muted-foreground hover:text-destructive transition-colors -m-3 p-3 rounded-full"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+            <div className="space-y-6">
+              {toBuy.length > 0 ? (
+                <ul className="space-y-2">
+                  {toBuy.map((item) => (
+                    <ShoppingRow key={item.id} item={item} onToggle={handleToggleCustom} onDelete={handleDeleteCustom} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground py-2 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-success" aria-hidden="true" />
+                  Everything on your list is in the basket.
+                </p>
+              )}
+
+              {inBasket.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                      <ShoppingBasket className="w-4 h-4" aria-hidden="true" />
+                      In the basket ({inBasket.length})
+                    </h3>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="rounded-full text-muted-foreground hover:text-foreground"
+                      onClick={handleClearChecked}
+                    >
+                      {inBasket.length > 1 ? "Clear all" : "Clear"}
+                    </Button>
+                  </div>
+                  <ul className="space-y-2">
+                    {inBasket.map((item) => (
+                      <ShoppingRow key={item.id} item={item} onToggle={handleToggleCustom} onDelete={handleDeleteCustom} />
+                    ))}
+                  </ul>
                 </div>
-              ))}
+              )}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground italic py-4">Your custom shopping list is empty.</p>
