@@ -26,7 +26,7 @@
   --secondary-foreground: 150 10% 30%;
 
   --muted: 40 10% 92%;
-  --muted-foreground: 150 5% 50%;
+  --muted-foreground: 150 5% 40%;
 
   --accent: 40 12% 93%;
   --accent-foreground: 150 10% 30%;
@@ -53,7 +53,7 @@
   --popover-foreground: 40 15% 95%;
 
   --primary: 110 30% 50%;
-  --primary-foreground: 0 0% 100%;
+  --primary-foreground: 150 10% 8%;
 
   --secondary: 150 6% 18%;
   --secondary-foreground: 40 15% 80%;

@@ -63,8 +63,8 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
   const currentQty = parseFloat(item.quantity ?? "0") || 0;
 
   return (
-    <Link href={`/items/${item.id}`} className="block group">
-      <div className="bg-card border border-card-border rounded-xl p-4 transition-all duration-200 hover:shadow-md hover:border-primary/20 flex flex-col gap-3 h-full">
+    <div className="relative block group h-full">
+      <div className="bg-card border border-card-border rounded-xl p-4 transition-all duration-200 hover:shadow-md hover:border-primary/20 focus-within:border-primary/40 flex flex-col gap-3 h-full">
 
         {/* Name + status badge */}
         <div className="flex justify-between items-start gap-3">
@@ -76,7 +76,12 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
             )}
             <div className="flex-1 min-w-0 flex flex-col gap-1">
               <h3 className="font-medium text-foreground text-base leading-tight group-hover:text-primary transition-colors truncate">
-                {item.name}
+                <Link
+                  href={`/items/${item.id}`}
+                  className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                >
+                  {item.name}
+                </Link>
               </h3>
               {item.product?.brand && (
                 <span className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider">
@@ -85,7 +90,7 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
               )}
               {(() => {
                 const badges = [];
-                if (item.minThreshold !== undefined && item.minThreshold !== null && currentQty <= item.minThreshold) {
+                if (item.status !== "out" && item.minThreshold !== undefined && item.minThreshold !== null && currentQty <= item.minThreshold) {
                   badges.push(<span key="low" className="w-fit text-[11px] font-semibold text-amber-700 bg-amber-100 dark:text-amber-300 dark:bg-amber-950/50 px-1.5 py-0.5 rounded-md flex items-center gap-1">Low Stock</span>);
                 }
                 if (item.expirationDate) {
@@ -107,14 +112,14 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
           <button
             onClick={handleStatusCycle}
             aria-label={`Status ${getStatusLabel(item.status as ItemStatus)}. Tap to change.`}
-            className={`shrink-0 px-3 py-1.5 min-h-8 text-xs font-semibold rounded-full transition-all hover:scale-105 active:scale-95 border ${getStatusClasses(item.status as ItemStatus)}`}
+            className={`relative z-10 shrink-0 px-3 py-1.5 min-h-8 text-xs font-semibold rounded-full transition-all hover:scale-105 active:scale-95 border ${getStatusClasses(item.status as ItemStatus)}`}
           >
             {getStatusLabel(item.status as ItemStatus)}
           </button>
         </div>
 
         {/* Quantity +/- controls */}
-        <div className="flex items-center gap-2" onClick={(e) => e.preventDefault()}>
+        <div className="relative z-10 flex items-center gap-2">
           <button
             onClick={(e) => handleQty(e, -1)}
             disabled={adjustQty.isPending || currentQty <= 0}
@@ -150,14 +155,14 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
               {item.category}
             </span>
           )}
-          <span className="flex items-center gap-1 text-[11px] text-muted-foreground/70 ml-auto shrink-0">
+          <span className="flex items-center gap-1 text-[11px] text-muted-foreground ml-auto shrink-0">
             <MapPin className="w-3 h-3" />
             {item.location}
           </span>
         </div>
 
       </div>
-    </Link>
+    </div>
   );
 }
 
