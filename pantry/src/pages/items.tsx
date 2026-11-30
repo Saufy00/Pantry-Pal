@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { motion } from "framer-motion";
-import { Search, MapPin } from "lucide-react";
+import { Search, MapPin, SlidersHorizontal, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
 type StatusFilter = "all" | "in_stock" | "low" | "out";
@@ -43,6 +43,7 @@ export default function Items() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -59,6 +60,18 @@ export default function Items() {
   if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
 
   const items = useListItems(params);
+
+  const activeFilters: { key: string; label: string; clear: () => void }[] = [];
+  if (locationFilter !== "all")
+    activeFilters.push({ key: "loc", label: locationFilter, clear: () => setLocationFilter("all") });
+  if (categoryFilter !== "all")
+    activeFilters.push({ key: "cat", label: categoryFilter, clear: () => setCategoryFilter("all") });
+  if (statusFilter !== "all")
+    activeFilters.push({
+      key: "status",
+      label: STATUS_OPTIONS.find((o) => o.value === statusFilter)?.label ?? statusFilter,
+      clear: () => setStatusFilter("all"),
+    });
 
   const groupedItems = useMemo(() => {
     if (!items.data) return new Map<string, Item[]>();
@@ -85,16 +98,56 @@ export default function Items() {
 
       {/* Filters */}
       <section className="flex flex-col sm:flex-row gap-3 mb-6 flex-wrap">
-        {/* Search */}
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-          <Input
-            placeholder="Search items…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
+        {/* Search (+ Filters toggle on mobile) */}
+        <div className="flex gap-2 sm:contents">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+            <Input
+              placeholder="Search items…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((o) => !o)}
+            aria-expanded={filtersOpen}
+            aria-controls="pantry-filters"
+            className="sm:hidden shrink-0 inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-background text-sm font-medium text-foreground hover:bg-secondary transition-colors"
+          >
+            <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+            Filters
+            {activeFilters.length > 0 && (
+              <span className="min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center justify-center">
+                {activeFilters.length}
+              </span>
+            )}
+          </button>
         </div>
+
+        {/* Active filter chips (mobile, while the panel is closed) */}
+        {!filtersOpen && activeFilters.length > 0 && (
+          <div className="sm:hidden flex flex-wrap gap-2">
+            {activeFilters.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                onClick={f.clear}
+                aria-label={`Remove filter ${f.label}`}
+                className="inline-flex items-center gap-1.5 min-h-8 pl-3 pr-2 rounded-full bg-secondary text-secondary-foreground text-xs font-medium hover:bg-secondary/70 transition-colors"
+              >
+                {f.label}
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div
+          id="pantry-filters"
+          className={`${filtersOpen ? "grid" : "hidden"} grid-cols-2 gap-3 sm:contents`}
+        >
 
         {/* Location filter */}
         <Select value={locationFilter} onValueChange={setLocationFilter}>
@@ -137,7 +190,7 @@ export default function Items() {
           value={statusFilter}
           onValueChange={(v) => setStatusFilter(v as StatusFilter)}
         >
-          <SelectTrigger className="w-full sm:w-[140px]">
+          <SelectTrigger className="w-full sm:w-[140px] col-span-2 sm:col-span-1">
             <SelectValue placeholder="All Statuses" />
           </SelectTrigger>
           <SelectContent>
@@ -148,6 +201,7 @@ export default function Items() {
             ))}
           </SelectContent>
         </Select>
+        </div>
       </section>
 
       {/* Items List */}
