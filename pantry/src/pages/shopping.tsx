@@ -116,13 +116,13 @@ export default function Shopping() {
                   <div className="flex flex-col">
                     <span className="font-medium text-foreground">{item.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {item.quantity} {item.unit} • {item.location}
+                      {[item.quantity && `${item.quantity}${item.unit ? " " + item.unit : ""}`, item.location].filter(Boolean).join(" • ")}
                     </span>
                   </div>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 rounded-full text-xs"
+                    className="h-9 rounded-full text-xs shrink-0 ml-3"
                     onClick={() => handleMarkRestocked(item.id, item.name)}
                     disabled={updateStatus.isPending}
                   >
@@ -168,7 +168,7 @@ export default function Shopping() {
                   key={item.id} 
                   className={`flex items-center gap-3 p-3 bg-card border border-card-border rounded-xl shadow-sm transition-opacity ${item.checked ? 'opacity-50' : ''}`}
                 >
-                  <button onClick={() => handleToggleCustom(item.id, item.checked)} className="text-primary hover:text-primary/80 transition-colors">
+                  <button onClick={() => handleToggleCustom(item.id, item.checked)} aria-label={item.checked ? `Uncheck ${item.name}` : `Check off ${item.name}`} aria-pressed={item.checked} className="text-primary hover:text-primary/80 transition-colors -m-2 p-2 rounded-full">
                     {item.checked ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5 text-muted-foreground" />}
                   </button>
                   <span className={`flex-1 font-medium ${item.checked ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
@@ -176,7 +176,8 @@ export default function Shopping() {
                   </span>
                   <button
                     onClick={() => handleDeleteCustom(item.id)}
-                    className="text-muted-foreground hover:text-red-500 transition-colors"
+                    aria-label={`Delete ${item.name}`}
+                    className="text-muted-foreground hover:text-red-500 transition-colors -m-2 p-2 rounded-full"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

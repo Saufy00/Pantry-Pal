@@ -231,14 +231,14 @@ export default function Dashboard() {
                           orientation="vertical"
                           className="h-3.5"
                         />
-                        <span className="text-emerald-600 dark:text-emerald-400 tabular-nums">
-                          {cat.inStock}
+                        <span className="text-emerald-700 dark:text-emerald-400 tabular-nums" title="In stock" aria-label={`${cat.inStock} in stock`}>
+                          {cat.inStock} <span className="hidden sm:inline">in</span>
                         </span>
-                        <span className="text-amber-600 dark:text-amber-400 tabular-nums">
-                          {cat.low}
+                        <span className="text-amber-700 dark:text-amber-400 tabular-nums" title="Low" aria-label={`${cat.low} low`}>
+                          {cat.low} <span className="hidden sm:inline">low</span>
                         </span>
-                        <span className="text-red-600 dark:text-red-400 tabular-nums">
-                          {cat.out}
+                        <span className="text-red-700 dark:text-red-400 tabular-nums" title="Out" aria-label={`${cat.out} out`}>
+                          {cat.out} <span className="hidden sm:inline">out</span>
                         </span>
                       </div>
                     </Link>

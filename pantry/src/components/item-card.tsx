@@ -71,7 +71,7 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
           <div className="flex gap-3 min-w-0 flex-1">
             {item.product?.imageUrl && (
               <div className="w-12 h-12 rounded-lg overflow-hidden border border-border/40 shrink-0 bg-muted/20">
-                <img src={item.product.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                <img src={item.product.imageUrl} alt="" loading="lazy" className="w-full h-full object-cover" />
               </div>
             )}
             <div className="flex-1 min-w-0 flex flex-col gap-1">
@@ -79,24 +79,24 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
                 {item.name}
               </h3>
               {item.product?.brand && (
-                <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                <span className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider">
                   {item.product.brand}
                 </span>
               )}
               {(() => {
                 const badges = [];
                 if (item.minThreshold !== undefined && item.minThreshold !== null && currentQty <= item.minThreshold) {
-                  badges.push(<span key="low" className="w-fit text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-md flex items-center gap-1">Low Stock</span>);
+                  badges.push(<span key="low" className="w-fit text-[11px] font-semibold text-amber-700 bg-amber-100 dark:text-amber-300 dark:bg-amber-950/50 px-1.5 py-0.5 rounded-md flex items-center gap-1">Low Stock</span>);
                 }
                 if (item.expirationDate) {
                   const expDate = startOfDay(new Date(item.expirationDate));
                   const now = startOfDay(new Date());
                   if (isBefore(expDate, now)) {
-                    badges.push(<span key="exp" className="w-fit text-[10px] font-bold text-red-600 bg-red-100 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Clock className="w-3 h-3" /> Expired</span>);
+                    badges.push(<span key="exp" className="w-fit text-[11px] font-semibold text-red-700 bg-red-100 dark:text-red-300 dark:bg-red-950/50 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Clock className="w-3 h-3" /> Expired</span>);
                   } else {
                     const days = differenceInDays(expDate, now);
                     if (days <= 14) {
-                      badges.push(<span key="exp-soon" className="w-fit text-[10px] font-semibold text-amber-700 bg-amber-100/80 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Clock className="w-3 h-3" /> {days}d left</span>);
+                      badges.push(<span key="exp-soon" className="w-fit text-[11px] font-semibold text-amber-700 bg-amber-100/80 dark:text-amber-300 dark:bg-amber-950/50 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Clock className="w-3 h-3" /> {days}d left</span>);
                     }
                   }
                 }
@@ -106,7 +106,8 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
           </div>
           <button
             onClick={handleStatusCycle}
-            className={`shrink-0 px-2.5 py-1 text-[11px] font-semibold rounded-full transition-all hover:scale-105 active:scale-95 border ${getStatusClasses(item.status as ItemStatus)}`}
+            aria-label={`Status ${getStatusLabel(item.status as ItemStatus)}. Tap to change.`}
+            className={`shrink-0 px-3 py-1.5 min-h-8 text-xs font-semibold rounded-full transition-all hover:scale-105 active:scale-95 border ${getStatusClasses(item.status as ItemStatus)}`}
           >
             {getStatusLabel(item.status as ItemStatus)}
           </button>
@@ -117,10 +118,10 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
           <button
             onClick={(e) => handleQty(e, -1)}
             disabled={adjustQty.isPending || currentQty <= 0}
-            className="w-8 h-8 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-secondary active:scale-90 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+            className="w-10 h-10 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-secondary active:scale-90 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
             aria-label="Decrease quantity"
           >
-            <Minus className="w-3.5 h-3.5" />
+            <Minus className="w-4 h-4" />
           </button>
 
           <div className="flex-1 text-center">
@@ -135,10 +136,10 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
           <button
             onClick={(e) => handleQty(e, 1)}
             disabled={adjustQty.isPending}
-            className="w-8 h-8 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-secondary active:scale-90 transition-all disabled:opacity-30"
+            className="w-10 h-10 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-secondary active:scale-90 transition-all disabled:opacity-30"
             aria-label="Increase quantity"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
           </button>
         </div>
 

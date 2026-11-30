@@ -161,7 +161,7 @@ export default function Items() {
         <div className="flex flex-col gap-8">
           {Array.from(groupedItems.entries()).map(([locationName, locationItems]) => (
             <section key={locationName} className="flex flex-col gap-3">
-              <div className="sticky top-[64px] md:top-[64px] z-20 -mx-4 px-4 py-2 bg-background/90 backdrop-blur border-y border-border/40 shadow-sm flex items-center gap-2">
+              <div className="sticky top-14 md:top-16 z-20 -mx-4 px-4 py-2 bg-background/90 backdrop-blur border-y border-border/40 shadow-sm flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-primary" />
                 <h2 className="font-medium text-foreground tracking-tight">
                   {locationName}
