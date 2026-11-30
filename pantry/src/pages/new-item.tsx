@@ -8,6 +8,8 @@ import {
   getGetNeedsRestockQueryKey,
   getListCategoriesQueryKey,
   getListLocationsQueryKey,
+  useListCategories,
+  useListLocations,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -22,13 +24,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, Calendar } from "lucide-react";
+import { ArrowLeft, Calendar, ChevronDown } from "lucide-react";
 import { Link } from "wouter";
 import { ScannerFlow } from "@/components/scanner-flow";
 import { ProductAutocomplete } from "@/components/product-autocomplete";
 import { addDays, addMonths, format } from "date-fns";
 
 type StatusValue = "in_stock" | "low" | "out";
+
+const DEFAULT_LOCATIONS = ["Pantry", "Fridge", "Freezer"];
 
 export default function NewItem() {
   const [, navigate] = useLocation();
@@ -39,7 +43,7 @@ export default function NewItem() {
   const [category, setCategory] = useState("");
   const [location, setLocationVal] = useState("Pantry");
   const [status, setStatus] = useState<StatusValue>("in_stock");
-  const [quantity, setQuantity] = useState("");
+  const [quantity, setQuantity] = useState("1");
   const [unit, setUnit] = useState("");
   const [minThreshold, setMinThreshold] = useState("");
   const [notes, setNotes] = useState("");
@@ -47,6 +51,16 @@ export default function NewItem() {
 
   // Product catalog states
   const [productId, setProductId] = useState<number | null>(null);
+
+  // Suggestions from what already exists, so categories and places stay consistent
+  const categories = useListCategories();
+  const locations = useListLocations();
+  const locationOptions = Array.from(
+    new Set([...DEFAULT_LOCATIONS, ...(locations.data?.map((l) => l.location) ?? [])]),
+  );
+  const [otherLocation, setOtherLocation] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const showOtherInput = otherLocation || !locationOptions.includes(location);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -168,55 +182,85 @@ export default function NewItem() {
             <Input
               id="category"
               name="category"
+              list="category-options"
               placeholder="e.g. Cooking, Snacks, Cleaning"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               required
             />
+            <datalist id="category-options">
+              {categories.data?.map((c) => (
+                <option key={c.category} value={c.category} />
+              ))}
+            </datalist>
           </div>
 
-          {/* Location */}
-          <div className="space-y-2">
-            <Label htmlFor="location">Location</Label>
-            <Input
-              id="location"
-              name="location"
-              placeholder="e.g. Pantry, Fridge, Bathroom"
-              value={location}
-              onChange={(e) => setLocationVal(e.target.value)}
-            />
-          </div>
+          {/* Location: quick picks */}
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium leading-none mb-2">Where does it live?</legend>
+            <div className="flex flex-wrap gap-2">
+              {locationOptions.map((loc) => {
+                const selected = !showOtherInput && location === loc;
+                return (
+                  <button
+                    key={loc}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setLocationVal(loc);
+                      setOtherLocation(false);
+                    }}
+                    className={`min-h-9 pointer-coarse:min-h-11 px-4 rounded-full border text-sm font-medium transition-colors ${
+                      selected
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-foreground border-input hover:bg-secondary"
+                    }`}
+                  >
+                    {loc}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                aria-pressed={showOtherInput}
+                onClick={() => {
+                  setOtherLocation(true);
+                  if (locationOptions.includes(location)) setLocationVal("");
+                }}
+                className={`min-h-9 pointer-coarse:min-h-11 px-4 rounded-full border text-sm font-medium transition-colors ${
+                  showOtherInput
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background text-foreground border-input hover:bg-secondary"
+                }`}
+              >
+                Other…
+              </button>
+            </div>
+            {showOtherInput && (
+              <Input
+                id="location"
+                name="location"
+                aria-label="Location"
+                placeholder="e.g. Bathroom, Garage"
+                value={location}
+                onChange={(e) => setLocationVal(e.target.value)}
+                autoFocus={otherLocation}
+              />
+            )}
+          </fieldset>
 
-          {/* Status */}
-          <div className="space-y-2">
-            <Label>Status</Label>
-            <Select
-              name="status"
-              value={status}
-              onValueChange={(v) => setStatus(v as StatusValue)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="in_stock">In Stock</SelectItem>
-                <SelectItem value="low">Low</SelectItem>
-                <SelectItem value="out">Out</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Quantity, Unit, Min Threshold (3 columns) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {/* Quantity + Unit */}
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="quantity">Quantity</Label>
+              <Label htmlFor="quantity">How many?</Label>
               <Input
                 id="quantity"
                 name="quantity"
                 type="number"
+                inputMode="decimal"
                 min="0"
                 step="any"
-                placeholder="0"
+                placeholder="1"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
               />
@@ -231,67 +275,113 @@ export default function NewItem() {
                 onChange={(e) => setUnit(e.target.value)}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="minThreshold">Min Threshold</Label>
-              <Input
-                id="minThreshold"
-                name="minThreshold"
-                type="number"
-                min="0"
-                step="1"
-                placeholder="Alert when ≤"
-                value={minThreshold}
-                onChange={(e) => setMinThreshold(e.target.value)}
+          </div>
+
+          {/* More details (collapsed by default) */}
+          <div className="border-t border-border/60 pt-2">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((o) => !o)}
+              aria-expanded={moreOpen}
+              aria-controls="more-details"
+              className="w-full flex items-center justify-between min-h-11 text-sm font-medium text-foreground"
+            >
+              <span>
+                More details
+                <span className="ml-2 font-normal text-muted-foreground">
+                  status, low-stock alert, expiry, notes
+                </span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-muted-foreground transition-transform motion-reduce:transition-none ${moreOpen ? "rotate-180" : ""}`}
+                aria-hidden="true"
               />
-            </div>
-          </div>
+            </button>
 
-          {/* Expiry Presets */}
-          <div className="space-y-3">
-            <Label className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-muted-foreground" />
-              Estimated Expiration
-            </Label>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setExpirationDate(addDays(new Date(), 7))}>
-                +1 Week
-              </Button>
-              <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setExpirationDate(addMonths(new Date(), 1))}>
-                +1 Month
-              </Button>
-              <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setExpirationDate(addMonths(new Date(), 3))}>
-                +3 Months
-              </Button>
-              <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setExpirationDate(addMonths(new Date(), 6))}>
-                +6 Months
-              </Button>
-              <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => setExpirationDate(null)}>
-                Clear
-              </Button>
-            </div>
-            {expirationDate && (
-              <p className="text-sm text-muted-foreground pl-1">
-                Expires on: <span className="font-medium text-foreground">{format(expirationDate, "MMM d, yyyy")}</span>
-              </p>
-            )}
-          </div>
+            <div id="more-details" hidden={!moreOpen} className="space-y-5 pt-3">
+              {/* Status */}
+              <div className="space-y-2">
+                <Label htmlFor="status">Status</Label>
+                <Select
+                  name="status"
+                  value={status}
+                  onValueChange={(v) => setStatus(v as StatusValue)}
+                >
+                  <SelectTrigger id="status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="in_stock">In Stock</SelectItem>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="out">Out</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
 
-          {/* Notes */}
-          <div className="space-y-2">
-            <Label htmlFor="notes">Notes</Label>
-            <textarea
-              id="notes"
-              name="notes"
-              placeholder="Optional notes…"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-none"
-            />
+              {/* Low-stock alert */}
+              <div className="space-y-2">
+                <Label htmlFor="minThreshold">Warn me when I have this many or fewer</Label>
+                <Input
+                  id="minThreshold"
+                  name="minThreshold"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  step="1"
+                  placeholder="e.g. 1"
+                  value={minThreshold}
+                  onChange={(e) => setMinThreshold(e.target.value)}
+                />
+              </div>
+
+              {/* Expiry Presets */}
+              <div className="space-y-3">
+                <Label className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                  Estimated Expiration
+                </Label>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setExpirationDate(addDays(new Date(), 7))}>
+                    +1 Week
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setExpirationDate(addMonths(new Date(), 1))}>
+                    +1 Month
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setExpirationDate(addMonths(new Date(), 3))}>
+                    +3 Months
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setExpirationDate(addMonths(new Date(), 6))}>
+                    +6 Months
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => setExpirationDate(null)}>
+                    Clear
+                  </Button>
+                </div>
+                {expirationDate && (
+                  <p className="text-sm text-muted-foreground pl-1">
+                    Expires on: <span className="font-medium text-foreground">{format(expirationDate, "MMM d, yyyy")}</span>
+                  </p>
+                )}
+              </div>
+
+              {/* Notes */}
+              <div className="space-y-2">
+                <Label htmlFor="notes">Notes</Label>
+                <textarea
+                  id="notes"
+                  name="notes"
+                  placeholder="Optional notes…"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={3}
+                  className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Submit */}
-          <div className="flex gap-3 pt-2">
+          <div className="flex gap-3 py-3 sticky bottom-24 z-30 -mx-4 px-4 bg-background/95 backdrop-blur border-t border-border/60 md:static md:z-auto md:mx-0 md:px-0 md:bg-transparent md:backdrop-blur-none md:border-0 md:pt-2 md:pb-0">
             <Button
               type="submit"
               disabled={createItem.isPending}

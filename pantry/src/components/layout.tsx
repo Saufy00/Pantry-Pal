@@ -12,7 +12,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isShopping = location === "/shopping";
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-background relative overflow-hidden font-sans">
+    <div className="min-h-[100dvh] flex flex-col bg-background relative overflow-x-clip font-sans">
       {/* Subtle texture */}
       <div
         className="fixed inset-0 pointer-events-none z-0 mix-blend-multiply opacity-[0.03]"
