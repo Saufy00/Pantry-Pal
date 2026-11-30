@@ -4,6 +4,7 @@ import {
   blankDraft,
   draftFromIdentified,
   draftWithSuggestedCategory,
+  applyScannedBarcode,
   rememberCreatedProducts,
   saveDraft,
   type DraftValues,
@@ -140,5 +141,25 @@ describe("rememberCreatedProducts", () => {
     remembering.forget();
     await saveDraft(values({ barcode: "123" }), remembering);
     expect(api.createProduct).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("applyScannedBarcode", () => {
+  const withBarcode = (barcode: string | null) => draftFromIdentified(ident({ barcode }), "blob:x");
+  it("scanned barcode wins over a different AI barcode", () => {
+    expect(applyScannedBarcode(withBarcode("111"), "999").barcode).toBe("999");
+  });
+  it("scanned null keeps the AI barcode", () => {
+    expect(applyScannedBarcode(withBarcode("111"), null).barcode).toBe("111");
+  });
+  it("scanned set + AI null gives the scanned barcode", () => {
+    expect(applyScannedBarcode(withBarcode(null), "999").barcode).toBe("999");
+  });
+  it("does not mutate the input draft", () => {
+    const d = withBarcode("111");
+    const out = applyScannedBarcode(d, "999");
+    expect(d.barcode).toBe("111");
+    expect(out).not.toBe(d);
+    expect(out).toMatchObject({ name: "Milo", previewUrl: "blob:x" });
   });
 });

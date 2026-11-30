@@ -32,6 +32,7 @@ import { ProductDialog } from "@/components/product-dialog";
 import { prepareImage, UnsupportedImageError } from "@/utils/image-prep";
 import { identifyProduct } from "@/services/identify-product";
 import {
+  applyScannedBarcode,
   blankDraft,
   draftFromIdentified,
   rememberCreatedProducts,
@@ -134,8 +135,7 @@ export default function NewItem() {
       const outcome = await identifyProduct(img);
       let next: ProductDraft;
       if (outcome.ok) {
-        next = draftFromIdentified(outcome.result, img.previewUrl);
-        if (!next.barcode && keepBarcode) next = { ...next, barcode: keepBarcode };
+        next = applyScannedBarcode(draftFromIdentified(outcome.result, img.previewUrl), keepBarcode);
       } else {
         const notice = outcome.reason === "too_large" ? TOO_LARGE_NOTICE : IDENTIFY_FAILED_NOTICE;
         next = { ...blankDraft({ barcode: keepBarcode, notice }), previewUrl: img.previewUrl };

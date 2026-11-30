@@ -53,6 +53,14 @@ export function blankDraft(opts?: { barcode?: string | null; notice?: string | n
   };
 }
 
+/**
+ * A barcode the scanner already read wins over one the AI read off the photo
+ * (which may be a misread or a different code on the pack). Returns a new draft.
+ */
+export function applyScannedBarcode(d: ProductDraft, scanned: string | null): ProductDraft {
+  return scanned ? { ...d, barcode: scanned } : { ...d };
+}
+
 export function draftWithSuggestedCategory(d: ProductDraft, name: string): ProductDraft {
   const suggested = suggestCategory(name);
   return { ...d, name, category: suggested ?? d.category };
