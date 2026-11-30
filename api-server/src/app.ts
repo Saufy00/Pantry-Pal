@@ -6,6 +6,7 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { errorResponseBody } from "./lib/errors";
+import { isAllowedOrigin } from "./lib/cors";
 
 const app: Express = express();
 
@@ -36,10 +37,9 @@ app.use(
 // 3. CORS Hardening
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // Allow all Vercel preview domains and localhost
-      callback(null, true);
-    },
+    // Unlisted origins get no CORS headers (not an error), so same-origin
+    // requests are unaffected and cross-site reads are blocked by the browser.
+    origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
     credentials: true,
   }),
 );
