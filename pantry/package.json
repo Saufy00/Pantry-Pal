@@ -50,6 +50,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
+    "@workspace/shared": "workspace:*",
     "@zxing/library": "^0.23.0",
     "react-error-boundary": "^6.1.2"
   }
