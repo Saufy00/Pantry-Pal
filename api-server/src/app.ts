@@ -52,7 +52,21 @@ const limiter = rateLimit({
   message: { error: "Too many requests from this IP, please try again after 15 minutes" },
   standardHeaders: true,
   legacyHeaders: false,
+  // The live-sync stream reconnects on its own and health checks are cheap;
+  // neither should eat the budget that user actions (loading items) depend on.
+  skip: (req) => req.path === "/events" || req.path === "/healthz",
 });
+
+// Separate, bounded limiter so the stream can't be abused as an open door.
+const eventsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30, // reconnect attempts per IP per minute
+  message: { error: "Too many live-sync connections, slow down" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use("/api/events", eventsLimiter);
 app.use("/api", limiter);
 
 app.use(express.json());
