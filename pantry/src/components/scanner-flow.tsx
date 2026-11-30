@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Product, Item, useCreateProduct, getListItemsQueryKey } from "@workspace/api-client-react";
+import { Product, Item, getListItemsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BarcodeScanner, ScanError } from "./barcode-scanner";
 import { resolveProduct } from "@/services/product-resolver";
@@ -16,11 +16,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { assertSavedRecord } from "@/utils/saved-record";
 
 interface ScannerFlowProps {
   onProductSelected: (product: Product) => void;
   onQuickAdd?: (product: Product) => Promise<void>;
+  /** "Barcode Not Found" > "Create Product": the page opens its product dialog for this barcode. */
+  onCreateProduct: (barcode: string) => void;
 }
 
 type ScannerState =
@@ -28,17 +29,15 @@ type ScannerState =
   | { phase: "scanning" }
   | { phase: "resolving"; barcode: string }
   | { phase: "found"; product: Product; source: "cache" | "server"; existingItem?: Item }
-  | { phase: "creating"; barcode: string }
   | { phase: "not_found"; barcode: string }
   | { phase: "error"; barcode: string; message: string }
   | { phase: "added" };
 
-export function ScannerFlow({ onProductSelected, onQuickAdd }: ScannerFlowProps) {
+export function ScannerFlow({ onProductSelected, onQuickAdd, onCreateProduct }: ScannerFlowProps) {
   const [state, setState] = useState<ScannerState>({ phase: "idle" });
   const [isQuickAdding, setIsQuickAdding] = useState(false);
   
   const queryClient = useQueryClient();
-  const createProductMutation = useCreateProduct();
 
   // Cleanup pending states on unmount
   useEffect(() => {
@@ -180,7 +179,11 @@ export function ScannerFlow({ onProductSelected, onQuickAdd }: ScannerFlowProps)
               <Button 
                 size="lg" 
                 className="w-full rounded-xl shadow-lg" 
-                onClick={() => setState({ phase: "creating", barcode: state.barcode })}
+                onClick={() => {
+                  const { barcode } = state;
+                  setState({ phase: "idle" });
+                  onCreateProduct(barcode);
+                }}
               >
                 Create Product
               </Button>
@@ -191,91 +194,6 @@ export function ScannerFlow({ onProductSelected, onQuickAdd }: ScannerFlowProps)
                 Cancel
               </Button>
             </div>
-          </div>
-        );
-
-      case "creating":
-        return (
-          <div className="absolute inset-0 z-20 flex flex-col p-5 bg-black/95 backdrop-blur-md animate-in slide-in-from-bottom-4 fade-in duration-200 overflow-y-auto">
-            <h3 className="text-xl font-bold text-white mb-1 mt-4">New Product</h3>
-            <p className="text-white/70 text-sm mb-6">
-              Barcode: <span className="font-mono text-white/90">{state.barcode}</span>
-            </p>
-            <form 
-              className="flex flex-col gap-4 flex-1"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const formData = new FormData(e.currentTarget);
-                createProductMutation.mutate({
-                  data: {
-                    barcode: state.barcode,
-                    name: (formData.get("name") as string).trim(),
-                    brand: (formData.get("brand") as string).trim() || undefined,
-                    category: (formData.get("category") as string).trim(),
-                  }
-                }, {
-                  onSuccess: async (response) => {
-                    let newProduct: Product;
-                    try {
-                      newProduct = assertSavedRecord<Product>(response, "Product");
-                    } catch (err: any) {
-                      toast.error(err.message, { duration: 15000 });
-                      return;
-                    }
-                    // Automatically add to pantry if Quick Add is available
-                    if (onQuickAdd) {
-                       try {
-                         await onQuickAdd(newProduct);
-                         setState({ phase: "added" });
-                       } catch (err: any) {
-                         // Fallback to found state if Quick Add fails
-                         const detail = err?.data?.detail || err?.data?.error || err?.message || "Unknown error";
-                         toast.error(`Failed to quick add: ${detail}`);
-                         setState({ phase: "found", product: newProduct, source: "server" });
-                       }
-                    } else {
-                      setState({ phase: "found", product: newProduct, source: "server" });
-                    }
-                  },
-                  onError: (err: any) => {
-                    const detail = err?.data?.detail || err?.data?.error || err?.message || "Unknown error";
-                    toast.error(`Failed to create product: ${detail}`);
-                  }
-                });
-              }}
-            >
-              <div className="space-y-1.5">
-                <label className="text-xs text-white/70 font-medium">Product Name <span className="text-red-400">*</span></label>
-                <input name="name" required autoFocus className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-primary" placeholder="e.g. Extra Virgin Olive Oil" />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs text-white/70 font-medium">Brand <span className="text-white/40 font-normal">(Optional)</span></label>
-                <input name="brand" className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-primary" placeholder="e.g. Kirkland" />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs text-white/70 font-medium">Category <span className="text-red-400">*</span></label>
-                <input name="category" required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-primary" placeholder="e.g. Cooking, Snacks" />
-              </div>
-              
-              <div className="mt-8 flex flex-col gap-3 pb-4">
-                <Button 
-                  type="submit" 
-                  size="lg" 
-                  className="w-full rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-md font-semibold"
-                  disabled={createProductMutation.isPending}
-                >
-                  {createProductMutation.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Save & Add to Pantry"}
-                </Button>
-                <Button 
-                  type="button" 
-                  variant="ghost" 
-                  className="w-full rounded-xl text-white/60 hover:text-white hover:bg-white/10" 
-                  onClick={() => setState({ phase: "scanning" })}
-                >
-                  Cancel Scan
-                </Button>
-              </div>
-            </form>
           </div>
         );
 
@@ -340,7 +258,7 @@ export function ScannerFlow({ onProductSelected, onQuickAdd }: ScannerFlowProps)
     );
   }
 
-  const isPaused = ["resolving", "found", "not_found", "error", "added", "creating"].includes(state.phase);
+  const isPaused = ["resolving", "found", "not_found", "error", "added"].includes(state.phase);
 
   return (
     <div className="relative w-full max-w-md mx-auto rounded-xl overflow-hidden bg-black shadow-2xl ring-1 ring-white/10 animate-in fade-in duration-300">

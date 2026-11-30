@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Layout } from "@/components/layout";
 import {
   useCreateItem,
-  useCreateProduct,
   getListItemsQueryKey,
   getGetItemsSummaryQueryKey,
   getGetNeedsRestockQueryKey,
@@ -28,6 +27,21 @@ import { ScannerFlow } from "@/components/scanner-flow";
 import { assertSavedRecord } from "@/utils/saved-record";
 import { ProductAutocomplete } from "@/components/product-autocomplete";
 import { addDays, addMonths, format } from "date-fns";
+import { AddEntry, type AddEntryHandle, type PhotoSource } from "@/components/add-entry";
+import { ProductDialog } from "@/components/product-dialog";
+import { prepareImage, UnsupportedImageError } from "@/utils/image-prep";
+import { identifyProduct } from "@/services/identify-product";
+import {
+  blankDraft,
+  draftFromIdentified,
+  rememberCreatedProducts,
+  saveDraft,
+  type DraftValues,
+  type ProductDraft,
+} from "@/services/product-draft";
+
+const IDENTIFY_FAILED_NOTICE = "Couldn't identify the product, please type it in";
+const TOO_LARGE_NOTICE = "That photo is too large";
 
 type StatusValue = "in_stock" | "low" | "out";
 
@@ -48,6 +62,121 @@ export default function NewItem() {
 
   // Product catalog states
   const [productId, setProductId] = useState<number | null>(null);
+
+  // Snap / "Type it" / barcode-not-found product dialog.
+  const entryRef = useRef<AddEntryHandle>(null);
+  // Always a fresh object per new draft: the dialog's form is keyed by draft identity.
+  const [draft, setDraft] = useState<ProductDraft>(() => blankDraft());
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [readingPhoto, setReadingPhoto] = useState(false);
+  const savingRef = useRef(false); // in-flight guard: state alone lets a fast double-click through
+  const readingRef = useRef(false);
+  const previewUrlRef = useRef<string | null>(null);
+  const lastSourceRef = useRef<PhotoSource>("camera");
+  // A scanned barcode that a follow-up photo ("Snap product to fill this in", Retake) keeps.
+  const scannedBarcodeRef = useRef<string | null>(null);
+  // Reuses a product created by a save whose item step failed, so a retry doesn't
+  // try to create the same barcode twice.
+  const saveApiRef = useRef(rememberCreatedProducts());
+
+  useEffect(
+    () => () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    },
+    [],
+  );
+
+  const invalidateItemQueries = () => {
+    queryClient.invalidateQueries({ queryKey: getListItemsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetItemsSummaryQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetNeedsRestockQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListLocationsQueryKey() });
+  };
+
+  const openDialog = (next: ProductDraft) => {
+    if (previewUrlRef.current && previewUrlRef.current !== next.previewUrl) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
+    previewUrlRef.current = next.previewUrl;
+    setDraft(next);
+    setDialogOpen(true);
+  };
+
+  const closeDialog = () => {
+    setDialogOpen(false);
+    scannedBarcodeRef.current = null;
+  };
+
+  const handlePhoto = async (file: File, source: PhotoSource) => {
+    if (readingRef.current || savingRef.current) return;
+    readingRef.current = true;
+    lastSourceRef.current = source;
+    const keepBarcode = scannedBarcodeRef.current;
+    const wasOpen = dialogOpen;
+    setReadingPhoto(true);
+    setDialogOpen(false); // show the page's "Reading label…" state
+    try {
+      let img;
+      try {
+        img = await prepareImage(file);
+      } catch (err) {
+        if (wasOpen) setDialogOpen(true);
+        if (err instanceof UnsupportedImageError) {
+          toast.error("That photo format isn't supported");
+        } else {
+          console.error("Preparing photo failed:", err);
+          toast.error("Couldn't read that photo, please try another");
+        }
+        return;
+      }
+      const outcome = await identifyProduct(img);
+      let next: ProductDraft;
+      if (outcome.ok) {
+        next = draftFromIdentified(outcome.result, img.previewUrl);
+        if (!next.barcode && keepBarcode) next = { ...next, barcode: keepBarcode };
+      } else {
+        const notice = outcome.reason === "too_large" ? TOO_LARGE_NOTICE : IDENTIFY_FAILED_NOTICE;
+        next = { ...blankDraft({ barcode: keepBarcode, notice }), previewUrl: img.previewUrl };
+      }
+      openDialog(next);
+    } finally {
+      readingRef.current = false;
+      setReadingPhoto(false);
+    }
+  };
+
+  const handleType = () => {
+    scannedBarcodeRef.current = null;
+    openDialog(blankDraft());
+  };
+
+  const handleCreateProduct = (barcode: string) => {
+    scannedBarcodeRef.current = barcode;
+    openDialog(blankDraft({ barcode }));
+  };
+
+  const handleDialogSave = async (values: DraftValues) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const item = await saveDraft(values, saveApiRef.current);
+      saveApiRef.current.forget();
+      invalidateItemQueries();
+      closeDialog();
+      toast.success(`"${item.name}" added to your pantry!`, {
+        action: { label: "Snap next", onClick: () => entryRef.current?.openPicker("camera") },
+      });
+    } catch (err) {
+      // Keep the dialog open with what was typed so the user can retry.
+      toast.error(err instanceof Error ? err.message : "Couldn't save, please try again");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,11 +203,7 @@ export default function NewItem() {
       },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListItemsQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getGetItemsSummaryQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getGetNeedsRestockQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getListLocationsQueryKey() });
+          invalidateItemQueries();
           toast.success(`"${name.trim()}" added to your pantry!`);
           navigate("/items");
         },
@@ -110,41 +235,65 @@ export default function NewItem() {
           Add a new item to your household stock.
         </p>
 
-        {/* Scanner Flow sits outside the page form: it renders its own <form> for
-            new products, and a nested <form> makes the browser do a native submit
-            (page reload) instead of running React's onSubmit, so nothing is saved. */}
-        <div className="mb-5">
-          <ScannerFlow 
-            onProductSelected={(product) => {
-              setProductId(product.id ?? null);
-              setName(product.name);
-              if (product.category) setCategory(product.category);
-            }} 
-            onQuickAdd={async (product) => {
-              // Create default pantry item (Qty: 1, Location: Pantry)
-              const created = await createItem.mutateAsync({
-                data: {
-                  name: product.name,
-                  category: product.category || "Uncategorized",
-                  location: location.trim() || "Pantry",
-                  status: "in_stock",
-                  quantity: "1",
-                  productId: product.id,
-                }
-              });
-              // Throws (and the scanner shows the reason) unless a real item came back.
-              assertSavedRecord(created, "Pantry item");
-              
-              // Invalidate caches
-              queryClient.invalidateQueries({ queryKey: getListItemsQueryKey() });
-              queryClient.invalidateQueries({ queryKey: getGetItemsSummaryQueryKey() });
-              queryClient.invalidateQueries({ queryKey: getGetNeedsRestockQueryKey() });
-              queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() });
-              
-              toast.success(`"${product.name}" added to pantry!`);
-            }}
+        {/* The entry and its scanner sit outside the page form: the dialog and the
+            scanner render their own controls, and a nested <form> makes the browser do
+            a native submit (page reload) instead of running React's onSubmit. */}
+        <div className="mb-8">
+          <AddEntry
+            ref={entryRef}
+            busy={readingPhoto}
+            onPhoto={handlePhoto}
+            onType={handleType}
+            scanSlot={
+              <ScannerFlow
+                onProductSelected={(product) => {
+                  setProductId(product.id ?? null);
+                  setName(product.name);
+                  if (product.category) setCategory(product.category);
+                }}
+                onQuickAdd={async (product) => {
+                  // Create default pantry item (Qty: 1, Location: Pantry)
+                  const created = await createItem.mutateAsync({
+                    data: {
+                      name: product.name,
+                      category: product.category || "Uncategorized",
+                      location: location.trim() || "Pantry",
+                      status: "in_stock",
+                      quantity: "1",
+                      productId: product.id,
+                    }
+                  });
+                  // Throws (and the scanner shows the reason) unless a real item came back.
+                  assertSavedRecord(created, "Pantry item");
+
+                  // Invalidate caches
+                  queryClient.invalidateQueries({ queryKey: getListItemsQueryKey() });
+                  queryClient.invalidateQueries({ queryKey: getGetItemsSummaryQueryKey() });
+                  queryClient.invalidateQueries({ queryKey: getGetNeedsRestockQueryKey() });
+                  queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() });
+
+                  toast.success(`"${product.name}" added to pantry!`);
+                }}
+                onCreateProduct={handleCreateProduct}
+              />
+            }
           />
         </div>
+
+        <ProductDialog
+          open={dialogOpen}
+          draft={draft}
+          saving={saving}
+          onSave={handleDialogSave}
+          onClose={closeDialog}
+          onRetake={draft.previewUrl ? () => entryRef.current?.openPicker(lastSourceRef.current) : undefined}
+          onSnapInstead={
+            // Only the scanner's "Create Product" draft: a barcode but no photo yet.
+            draft.barcode && !draft.previewUrl
+              ? () => entryRef.current?.openPicker("camera")
+              : undefined
+          }
+        />
 
         <form onSubmit={handleSubmit} className="space-y-5">
 

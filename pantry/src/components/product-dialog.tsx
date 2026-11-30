@@ -45,8 +45,12 @@ export function ProductDialog(props: ProductDialogProps) {
         if (!next && !saving) onClose();
       }}
     >
+      {/* The base DialogContent's slide/zoom utilities only set tw-animate's enter/exit
+          variables, and they win over plain slide-* overrides; set the variables directly
+          (important) so the sheet slides up from the bottom on phones and fades/zooms in
+          place on larger screens. */}
       <DialogContent
-        className="fixed inset-x-0 bottom-0 left-0 top-auto w-full max-w-none translate-x-0 translate-y-0 max-h-[90vh] overflow-y-auto rounded-t-2xl p-5 sm:left-[50%] sm:top-auto sm:bottom-auto sm:top-[50%] sm:max-w-md sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-2xl data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-left-0 data-[state=open]:slide-in-from-left-0 sm:data-[state=closed]:slide-out-to-left-1/2 sm:data-[state=open]:slide-in-from-left-1/2"
+        className="fixed inset-x-0 bottom-0 left-0 top-auto w-full max-w-none translate-x-0 translate-y-0 max-h-[90vh] overflow-y-auto rounded-t-2xl p-5 sm:left-[50%] sm:top-auto sm:bottom-auto sm:top-[50%] sm:max-w-md sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-2xl data-[state=open]:[--tw-enter-translate-x:0]! data-[state=open]:[--tw-enter-translate-y:100%]! data-[state=open]:[--tw-enter-scale:1]! data-[state=closed]:[--tw-exit-translate-x:0]! data-[state=closed]:[--tw-exit-translate-y:100%]! data-[state=closed]:[--tw-exit-scale:1]! sm:data-[state=open]:[--tw-enter-translate-y:0]! sm:data-[state=closed]:[--tw-exit-translate-y:0]! sm:data-[state=open]:[--tw-enter-scale:0.95]! sm:data-[state=closed]:[--tw-exit-scale:0.95]!"
         onInteractOutside={(e) => {
           if (saving) e.preventDefault();
         }}

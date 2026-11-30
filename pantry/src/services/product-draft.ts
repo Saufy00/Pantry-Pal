@@ -87,3 +87,29 @@ export async function saveDraft(
   });
   return assertSavedRecord<Item>(item, "Pantry item");
 }
+
+type SaveApi = { createProduct: typeof createProduct; createItem: typeof createItem };
+
+/**
+ * Wraps the save API so a product created for a barcode is reused on a retry.
+ * `saveDraft` creates the product, then the item; if the item step fails, a retry
+ * would otherwise try to create the same barcode again and hit its unique constraint.
+ * Only real records (numeric `id`) are remembered. `forget()` clears the memory.
+ */
+export function rememberCreatedProducts(api: SaveApi = { createProduct, createItem }): SaveApi & { forget: () => void } {
+  const created = new Map<string, Product>();
+  const rememberingCreateProduct: typeof createProduct = async (input, options) => {
+    const known = created.get(input.barcode);
+    if (known) return known;
+    const product = await api.createProduct(input, options);
+    if (product && typeof product === "object" && typeof (product as { id?: unknown }).id === "number") {
+      created.set(input.barcode, product);
+    }
+    return product;
+  };
+  return {
+    createProduct: rememberingCreateProduct,
+    createItem: (...args) => api.createItem(...args),
+    forget: () => created.clear(),
+  };
+}

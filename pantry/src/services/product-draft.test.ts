@@ -4,6 +4,7 @@ import {
   blankDraft,
   draftFromIdentified,
   draftWithSuggestedCategory,
+  rememberCreatedProducts,
   saveDraft,
   type DraftValues,
 } from "./product-draft";
@@ -103,5 +104,41 @@ describe("saveDraft", () => {
     const api = fakeApi();
     api.createItem.mockResolvedValue("<html>hi</html>" as any);
     await expect(saveDraft(values(), api as any)).rejects.toThrow(/was not saved/);
+  });
+});
+
+describe("rememberCreatedProducts", () => {
+  it("does not re-create a product already created for the same barcode", async () => {
+    const api = fakeApi();
+    api.createItem.mockRejectedValueOnce(new Error("HTTP 500: item failed"));
+    const remembering = rememberCreatedProducts(api as any);
+    await expect(saveDraft(values({ barcode: "123" }), remembering)).rejects.toThrow(/item failed/);
+    const item = await saveDraft(values({ barcode: "123" }), remembering);
+    expect(api.createProduct).toHaveBeenCalledTimes(1);
+    expect(api.createItem).toHaveBeenCalledTimes(2);
+    expect(item).toMatchObject({ id: 9, productId: 7 });
+  });
+  it("creates separate products for different barcodes", async () => {
+    const api = fakeApi();
+    const remembering = rememberCreatedProducts(api as any);
+    await saveDraft(values({ barcode: "123" }), remembering);
+    await saveDraft(values({ barcode: "456" }), remembering);
+    expect(api.createProduct).toHaveBeenCalledTimes(2);
+  });
+  it("does not remember a non-record response", async () => {
+    const api = fakeApi();
+    api.createProduct.mockResolvedValueOnce("<html>checkpoint</html>" as any);
+    const remembering = rememberCreatedProducts(api as any);
+    await expect(saveDraft(values({ barcode: "123" }), remembering)).rejects.toThrow(/was not saved/);
+    await saveDraft(values({ barcode: "123" }), remembering);
+    expect(api.createProduct).toHaveBeenCalledTimes(2);
+  });
+  it("forget() clears remembered products", async () => {
+    const api = fakeApi();
+    const remembering = rememberCreatedProducts(api as any);
+    await saveDraft(values({ barcode: "123" }), remembering);
+    remembering.forget();
+    await saveDraft(values({ barcode: "123" }), remembering);
+    expect(api.createProduct).toHaveBeenCalledTimes(2);
   });
 });
