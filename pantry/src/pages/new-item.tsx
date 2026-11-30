@@ -95,7 +95,7 @@ export default function NewItem() {
       {/* Back link */}
       <Link
         href="/items"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-3 min-h-11"
       >
         <ArrowLeft className="w-4 h-4" />
         Back to Pantry

@@ -115,7 +115,7 @@ export default function Items() {
             onClick={() => setFiltersOpen((o) => !o)}
             aria-expanded={filtersOpen}
             aria-controls="pantry-filters"
-            className="sm:hidden shrink-0 inline-flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-background text-sm font-medium text-foreground hover:bg-secondary transition-colors"
+            className="sm:hidden shrink-0 inline-flex items-center gap-2 h-9 pointer-coarse:h-11 px-3 rounded-md border border-input bg-background text-sm font-medium text-foreground hover:bg-secondary transition-colors"
           >
             <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
             Filters
@@ -136,7 +136,7 @@ export default function Items() {
                 type="button"
                 onClick={f.clear}
                 aria-label={`Remove filter ${f.label}`}
-                className="inline-flex items-center gap-1.5 min-h-8 pl-3 pr-2 rounded-full bg-secondary text-secondary-foreground text-xs font-medium hover:bg-secondary/70 transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-8 pointer-coarse:min-h-11 pl-3 pr-2 rounded-full bg-secondary text-secondary-foreground text-xs font-medium hover:bg-secondary/70 transition-colors"
               >
                 {f.label}
                 <X className="w-3.5 h-3.5" aria-hidden="true" />

@@ -74,7 +74,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile top bar — logo only, no nav (nav is bottom) */}
       <header className="md:hidden sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl">
         <div className="flex items-center px-4 h-14">
-          <Link href="/" className="flex items-center gap-2 group">
+          <Link href="/" className="flex items-center gap-2 group min-h-11">
             <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-sm">
               <Package className="w-3.5 h-3.5" />
             </div>
@@ -100,7 +100,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="container mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-3">
           <span>&copy; {new Date().getFullYear()} Home Stock. All rights reserved.</span>
           <div className="flex gap-4">
-            <Link href="/privacy" className="hover:text-foreground transition-colors underline underline-offset-4">
+            <Link href="/privacy" className="hover:text-foreground transition-colors underline underline-offset-4 inline-flex items-center min-h-11">
               Privacy Policy
             </Link>
           </div>

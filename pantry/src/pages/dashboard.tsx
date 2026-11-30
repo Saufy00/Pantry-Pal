@@ -167,7 +167,7 @@ export default function Dashboard() {
             </div>
             <Link
               href="/items"
-              className="text-xs font-medium text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
+              className="text-xs font-medium text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 min-h-11 -my-3"
             >
               View All <ArrowRight className="w-3 h-3" />
             </Link>

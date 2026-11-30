@@ -136,7 +136,7 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
           <button
             onClick={handleStatusCycle}
             aria-label={`Status ${getStatusLabel(item.status as ItemStatus)}. Tap to change.`}
-            className={`relative z-10 shrink-0 px-3 py-1.5 min-h-8 text-xs font-semibold rounded-full transition-all motion-safe:hover:scale-105 active:scale-95 border ${getStatusClasses(item.status as ItemStatus)}`}
+            className={`relative z-10 shrink-0 px-3 py-1.5 min-h-8 pointer-coarse:min-h-11 pointer-coarse:px-4 text-xs font-semibold rounded-full transition-all motion-safe:hover:scale-105 active:scale-95 border ${getStatusClasses(item.status as ItemStatus)}`}
           >
             {getStatusLabel(item.status as ItemStatus)}
           </button>
@@ -147,7 +147,7 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
           <button
             onClick={(e) => handleQty(e, -1)}
             disabled={currentQty <= 0}
-            className="w-10 h-10 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-secondary active:scale-90 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+            className="w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-secondary active:scale-90 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
             aria-label="Decrease quantity"
           >
             <Minus className="w-4 h-4" />
@@ -164,7 +164,7 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
 
           <button
             onClick={(e) => handleQty(e, 1)}
-            className="w-10 h-10 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-secondary active:scale-90 transition-all disabled:opacity-30"
+            className="w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-secondary active:scale-90 transition-all disabled:opacity-30"
             aria-label="Increase quantity"
           >
             <Plus className="w-4 h-4" />

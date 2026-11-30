@@ -133,7 +133,7 @@ export default function Shopping() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-9 rounded-full text-xs shrink-0 ml-3"
+                    className="h-9 pointer-coarse:h-11 rounded-full text-xs shrink-0 ml-3"
                     onClick={() => handleMarkRestocked(item.id, item.name)}
                     disabled={updateStatus.isPending}
                   >
@@ -179,7 +179,7 @@ export default function Shopping() {
                   key={item.id} 
                   className={`flex items-center gap-3 p-3 bg-card border border-card-border rounded-xl shadow-sm transition-opacity ${item.checked ? 'opacity-50' : ''}`}
                 >
-                  <button onClick={() => handleToggleCustom(item.id, item.checked)} aria-label={item.checked ? `Uncheck ${item.name}` : `Check off ${item.name}`} aria-pressed={item.checked} className="text-primary hover:text-primary/80 transition-colors -m-2 p-2 rounded-full">
+                  <button onClick={() => handleToggleCustom(item.id, item.checked)} aria-label={item.checked ? `Uncheck ${item.name}` : `Check off ${item.name}`} aria-pressed={item.checked} className="text-primary hover:text-primary/80 transition-colors -m-3 p-3 rounded-full">
                     {item.checked ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5 text-muted-foreground" />}
                   </button>
                   <span className={`flex-1 font-medium ${item.checked ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
@@ -188,7 +188,7 @@ export default function Shopping() {
                   <button
                     onClick={() => handleDeleteCustom(item.id)}
                     aria-label={`Delete ${item.name}`}
-                    className="text-muted-foreground hover:text-destructive transition-colors -m-2 p-2 rounded-full"
+                    className="text-muted-foreground hover:text-destructive transition-colors -m-3 p-3 rounded-full"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
