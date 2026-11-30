@@ -11,9 +11,11 @@ import {
   classifyCameraError,
   describeConstraints,
   findCameraIndex,
-  isConstraintError,
+  cameraTimeoutError,
+  isRetryableOpenError,
   meanLuma,
   nextUntriedCamera,
+  pickPreferredCamera,
   sortCameras,
   BLACK_FRAME_LUMA,
   type ScanError,
@@ -53,6 +55,8 @@ export function BarcodeScanner({
   const autoAdvanceRef = useRef(true);
   const [blackFeed, setBlackFeed] = useState(false);
   const [debugInfo, setDebugInfo] = useState("");
+  // Shown until real frames arrive, so a hanging camera is visible to the user.
+  const [status, setStatus] = useState<string | null>("Starting camera…");
   const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
 
   const onScanRef = useRef(onScan);
@@ -88,13 +92,15 @@ export function BarcodeScanner({
       const timeoutMs = hasPermissionRef.current ? 3000 : 30000;
       let lastErr: unknown;
       for (const constraints of buildConstraintAttempts(targetIdRef.current)) {
-        tried.push(describeConstraints(constraints));
+        const desc = describeConstraints(constraints);
+        tried.push(desc);
+        setDebugInfo(`opening ${desc} (timeout ${timeoutMs / 1000}s)`);
         let timedOut = false;
         try {
           return await new Promise<MediaStream>((resolve, reject) => {
             const timer = setTimeout(() => {
               timedOut = true;
-              reject(new Error("Camera initialization timed out (Driver freeze)"));
+              reject(cameraTimeoutError());
             }, timeoutMs);
             navigator.mediaDevices.getUserMedia(constraints).then(
               (s) => {
@@ -111,15 +117,43 @@ export function BarcodeScanner({
           });
         } catch (err) {
           lastErr = err;
-          if (!isConstraintError(err)) throw err;
+          // A hang (timeout) or constraint failure: try the next, looser request.
+          if (!isRetryableOpenError(err)) throw err;
         }
       }
       throw lastErr;
     };
 
+    const listCameras = async (): Promise<MediaDeviceInfo[]> => {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        // Before permission is granted, ids are empty strings; drop those.
+        return sortCameras(devices.filter((d) => d.kind === "videoinput" && d.deviceId));
+      } catch {
+        return [];
+      }
+    };
+
+    const rememberCameras = (cams: MediaDeviceInfo[]) => {
+      availableCamerasRef.current = cams;
+      if (isMounted) setAvailableCameras(cams);
+    };
+
     const initCamera = async () => {
       if (!isMounted) return;
+      setStatus(targetIdRef.current ? "Switching camera…" : "Starting camera…");
       try {
+        // If permission was granted on an earlier visit, real ids are available
+        // now: open the best rear lens by exact id straight away.
+        if (!targetIdRef.current) {
+          const cams = await listCameras();
+          if (cams.length > 0) {
+            hasPermissionRef.current = true;
+            rememberCameras(cams);
+            targetIdRef.current = pickPreferredCamera(cams);
+          }
+        }
+
         const stream = await openStream();
 
         if (!isMounted) {
@@ -134,13 +168,19 @@ export function BarcodeScanner({
 
         // Permission is now granted, so enumerateDevices() returns real ids and labels.
         if (availableCamerasRef.current.length === 0) {
-          try {
-            const devices = await navigator.mediaDevices.enumerateDevices();
-            const cams = sortCameras(devices.filter((d) => d.kind === "videoinput" && d.deviceId));
-            availableCamerasRef.current = cams;
-            if (isMounted) setAvailableCameras(cams);
-          } catch {
-            // Switching cameras is optional; scanning still works.
+          rememberCameras(await listCameras());
+          // A first-time `video: true` grant may hand us the front or a secondary
+          // lens: move to the preferred rear lens if it is a different camera.
+          const preferred = pickPreferredCamera(availableCamerasRef.current);
+          if (
+            autoAdvanceRef.current &&
+            preferred &&
+            currentIdRef.current &&
+            preferred !== currentIdRef.current &&
+            !triedIdsRef.current.has(preferred)
+          ) {
+            void switchTo(preferred);
+            return;
           }
         }
 
@@ -172,7 +212,10 @@ export function BarcodeScanner({
           }
           const label = stream.getVideoTracks()[0]?.label ?? "?";
           setDebugInfo(`${label} · ${v.videoWidth}x${v.videoHeight} · luma ${luma.toFixed(1)}`);
-          if (luma >= BLACK_FRAME_LUMA) return;
+          if (luma >= BLACK_FRAME_LUMA) {
+            setStatus(null);
+            return;
+          }
           // Give exposure a moment to settle before judging the lens.
           if (attempt < 2) {
             setTimeout(() => checkFeed(attempt + 1), 1500);
@@ -182,7 +225,10 @@ export function BarcodeScanner({
             ? nextUntriedCamera(availableCamerasRef.current, triedIdsRef.current)
             : null;
           if (next) void switchTo(next);
-          else setBlackFeed(true);
+          else {
+            setStatus(null);
+            setBlackFeed(true);
+          }
         };
         setTimeout(() => checkFeed(1), 1500);
 
@@ -215,6 +261,7 @@ export function BarcodeScanner({
         scanLoop();
       } catch (err: any) {
         setIsSwitching(false);
+        setStatus(null);
         const cb = onErrorRef.current;
         if (!cb) return;
         const scanErr = classifyCameraError(err);
@@ -294,9 +341,17 @@ export function BarcodeScanner({
         </div>
       )}
 
-      {debug && debugInfo && (
+      {status && !blackFeed && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+          <p className="text-white/80 text-sm bg-black/50 rounded-lg px-3 py-1.5" role="status">
+            {status}
+          </p>
+        </div>
+      )}
+
+      {debug && (
         <p className="absolute left-2 bottom-2 z-30 max-w-[90%] text-[10px] font-mono text-white/80 bg-black/60 rounded px-1.5 py-0.5 pointer-events-none break-all">
-          {debugInfo} · cams {availableCameras.length} · build {__BUILD_ID__}
+          {debugInfo || "init"} · cams {availableCameras.length} · build {__BUILD_ID__}
         </p>
       )}
 

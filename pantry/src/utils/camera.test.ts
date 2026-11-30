@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildConstraintAttempts,
+  cameraTimeoutError,
+  isRetryableOpenError,
+  pickPreferredCamera,
   classifyCameraError,
   describeConstraints,
   findCameraIndex,
@@ -96,22 +99,58 @@ describe("classifyCameraError", () => {
 });
 
 describe("buildConstraintAttempts", () => {
-  it("never uses an exact device id when none is known (pre-permission)", () => {
-    const attempts = buildConstraintAttempts(null);
-    expect(JSON.stringify(attempts)).not.toContain("exact");
-    expect(attempts[0]).toEqual({ video: { facingMode: { ideal: "environment" } } });
-    expect(attempts.at(-1)).toEqual({ video: true });
+  it("never uses facingMode, which freezes some Android devices", () => {
+    expect(JSON.stringify(buildConstraintAttempts(null))).not.toContain("facingMode");
+    expect(JSON.stringify(buildConstraintAttempts("abc"))).not.toContain("facingMode");
+  });
+
+  it("asks for any camera when no id is known (pre-permission)", () => {
+    expect(buildConstraintAttempts(null)).toEqual([{ video: true }]);
   });
 
   it("treats an empty id like no id", () => {
     expect(buildConstraintAttempts("")).toEqual(buildConstraintAttempts(null));
   });
 
-  it("tries the exact id first, then loosens", () => {
-    const attempts = buildConstraintAttempts("abc");
-    expect(attempts).toHaveLength(3);
-    expect(attempts[0]).toEqual({ video: { deviceId: { exact: "abc" } } });
+  it("tries the exact id first, then any camera", () => {
+    expect(buildConstraintAttempts("abc")).toEqual([
+      { video: { deviceId: { exact: "abc" } } },
+      { video: true },
+    ]);
   });
+});
+
+describe("isRetryableOpenError", () => {
+  it("retries on constraint errors and timeouts, not permission/busy errors", () => {
+    expect(isRetryableOpenError(cameraTimeoutError())).toBe(true);
+    expect(isRetryableOpenError({ name: "OverconstrainedError" })).toBe(true);
+    expect(isRetryableOpenError({ name: "NotAllowedError" })).toBe(false);
+    expect(isRetryableOpenError({ name: "NotReadableError" })).toBe(false);
+  });
+
+  it("keeps the driver-freeze message for the user", () => {
+    expect(classifyCameraError(cameraTimeoutError()).message).toContain("timed out");
+  });
+});
+
+describe("pickPreferredCamera", () => {
+  it("prefers the main rear lens", () => {
+    expect(
+      pickPreferredCamera(
+        sortCameras([
+          { deviceId: "front", label: "camera2 1, facing front" },
+          { deviceId: "wide", label: "camera2 2, facing back" },
+          { deviceId: "main", label: "camera2 0, facing back" },
+        ]),
+      ),
+    ).toBe("main");
+  });
+
+  it("falls back to the only camera, even a front one", () => {
+    expect(pickPreferredCamera([{ deviceId: "f", label: "Front camera" }])).toBe("f");
+  });
+
+  it("returns null with no cameras", () => expect(pickPreferredCamera([])).toBeNull());
 });
 
 describe("isConstraintError", () => {
@@ -143,7 +182,7 @@ describe("classifyCameraError constraint detail", () => {
 
 describe("describeConstraints", () => {
   it("labels each attempt", () => {
-    expect(buildConstraintAttempts("abc").map(describeConstraints)).toEqual(["deviceId", "facingMode", "any"]);
+    expect(buildConstraintAttempts("abc").map(describeConstraints)).toEqual(["deviceId", "any"]);
   });
 });
 

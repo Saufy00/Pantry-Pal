@@ -55,17 +55,34 @@ export function classifyCameraError(err: unknown): ScanError {
 
 /**
  * Constraint sets to try, in order, when opening a camera.
- * Exact device ids are only valid once camera permission has been granted
- * (before that enumerateDevices() returns empty ids), so with no id we ask
- * for the rear camera by facing mode instead, and always end with a plain
- * `video: true` fallback.
+ *
+ * Never uses facingMode: on some Android devices a facingMode request hangs
+ * forever (see commit d29d411). Exact device ids only exist once camera
+ * permission is granted (before that enumerateDevices() returns empty ids),
+ * so with no id we ask for any camera and pick the rear lens afterwards.
  */
 export function buildConstraintAttempts(deviceId?: string | null): MediaStreamConstraints[] {
   const attempts: MediaStreamConstraints[] = [];
   if (deviceId) attempts.push({ video: { deviceId: { exact: deviceId } } });
-  attempts.push({ video: { facingMode: { ideal: "environment" } } });
   attempts.push({ video: true });
   return attempts;
+}
+
+/** Error thrown when getUserMedia does not settle in time (driver freeze). */
+export function cameraTimeoutError(): Error {
+  const err = new Error("Camera initialization timed out (Driver freeze)");
+  err.name = "TimeoutError";
+  return err;
+}
+
+/** True when the next, looser constraint set is worth trying. */
+export function isRetryableOpenError(err: unknown): boolean {
+  return isConstraintError(err) || (err as { name?: string } | null)?.name === "TimeoutError";
+}
+
+/** Best camera to scan with: the top-ranked rear lens, else the first camera. */
+export function pickPreferredCamera(cams: { deviceId: string; label: string }[]): string | null {
+  return nextUntriedCamera(cams, new Set()) ?? cams[0]?.deviceId ?? null;
 }
 
 /** True for failures where trying looser constraints can help. */
