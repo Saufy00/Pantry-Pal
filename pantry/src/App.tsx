@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider, QueryCache } from "@tanstack/react-query";
 import { Toaster } from "sonner";
@@ -5,13 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ErrorBoundary } from "react-error-boundary";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
-import Items from "@/pages/items";
-import NewItem from "@/pages/new-item";
-import ItemDetail from "@/pages/item-detail";
-import Shopping from "@/pages/shopping";
-import PrivacyPolicy from "@/pages/privacy";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import { saveCachedProduct } from "@/utils/db-cache";
@@ -39,6 +34,23 @@ function extractAndCacheProducts(data: any) {
       }
     }
   }
+}
+
+// Route-level code splitting: only the landing page is in the main bundle.
+// NewItem pulls in the barcode scanner (@zxing/library), the heaviest dependency.
+const NotFound = lazy(() => import("@/pages/not-found"));
+const Items = lazy(() => import("@/pages/items"));
+const NewItem = lazy(() => import("@/pages/new-item"));
+const ItemDetail = lazy(() => import("@/pages/item-detail"));
+const Shopping = lazy(() => import("@/pages/shopping"));
+const PrivacyPolicy = lazy(() => import("@/pages/privacy"));
+
+function PageLoader() {
+  return (
+    <div className="flex items-center justify-center min-h-[50vh]" role="status" aria-label="Loading">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-primary" />
+    </div>
+  );
 }
 
 const queryClient = new QueryClient({
@@ -98,7 +110,9 @@ function App() {
         <AppServices />
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
           <ErrorBoundary FallbackComponent={ErrorFallback} onReset={() => window.location.href = "/"}>
-            <Router />
+            <Suspense fallback={<PageLoader />}>
+              <Router />
+            </Suspense>
           </ErrorBoundary>
         </WouterRouter>
         <Toaster

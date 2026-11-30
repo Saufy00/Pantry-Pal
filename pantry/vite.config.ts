@@ -62,6 +62,22 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Stable vendor chunks: better long-term caching across app updates.
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("framer-motion") || id.includes("motion-dom") || id.includes("motion-utils")) {
+            return "vendor-motion";
+          }
+          if (/node_modules\/(\.pnpm\/)?(react|react-dom|scheduler|wouter)[@/]/.test(id)) {
+            return "vendor-react";
+          }
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       "/api": {
