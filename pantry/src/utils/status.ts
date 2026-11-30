@@ -9,10 +9,9 @@ const STATUS_LABELS: Record<ItemStatus, string> = {
 };
 
 const STATUS_CLASSES: Record<ItemStatus, string> = {
-  in_stock:
-    "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800",
-  low: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800",
-  out: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-800",
+  in_stock: "bg-success-subtle text-success border-success-border",
+  low: "bg-warning-subtle text-warning border-warning-border",
+  out: "bg-danger-subtle text-danger border-danger-border",
 };
 
 export function getStatusLabel(status: ItemStatus): string {

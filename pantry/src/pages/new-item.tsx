@@ -143,7 +143,7 @@ export default function NewItem() {
           {/* Name */}
           <div className="space-y-2">
             <Label htmlFor="name">
-              Name <span className="text-red-500">*</span>
+              Name <span className="text-destructive">*</span>
             </Label>
             <ProductAutocomplete
               id="name"
@@ -163,7 +163,7 @@ export default function NewItem() {
           {/* Category */}
           <div className="space-y-2">
             <Label htmlFor="category">
-              Category <span className="text-red-500">*</span>
+              Category <span className="text-destructive">*</span>
             </Label>
             <Input
               id="category"

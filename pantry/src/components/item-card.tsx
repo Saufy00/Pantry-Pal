@@ -115,17 +115,17 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
               {(() => {
                 const badges = [];
                 if (item.status !== "out" && item.minThreshold !== undefined && item.minThreshold !== null && currentQty <= item.minThreshold) {
-                  badges.push(<span key="low" className="w-fit text-[11px] font-semibold text-amber-700 bg-amber-100 dark:text-amber-300 dark:bg-amber-950/50 px-1.5 py-0.5 rounded-md flex items-center gap-1">Low Stock</span>);
+                  badges.push(<span key="low" className="w-fit text-[11px] font-semibold text-warning bg-warning-subtle border border-warning-border px-1.5 py-0.5 rounded-md flex items-center gap-1">Low Stock</span>);
                 }
                 if (item.expirationDate) {
                   const expDate = startOfDay(new Date(item.expirationDate));
                   const now = startOfDay(new Date());
                   if (isBefore(expDate, now)) {
-                    badges.push(<span key="exp" className="w-fit text-[11px] font-semibold text-red-700 bg-red-100 dark:text-red-300 dark:bg-red-950/50 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Clock className="w-3 h-3" /> Expired</span>);
+                    badges.push(<span key="exp" className="w-fit text-[11px] font-semibold text-danger bg-danger-subtle border border-danger-border px-1.5 py-0.5 rounded-md flex items-center gap-1"><Clock className="w-3 h-3" /> Expired</span>);
                   } else {
                     const days = differenceInDays(expDate, now);
                     if (days <= 14) {
-                      badges.push(<span key="exp-soon" className="w-fit text-[11px] font-semibold text-amber-700 bg-amber-100/80 dark:text-amber-300 dark:bg-amber-950/50 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Clock className="w-3 h-3" /> {days}d left</span>);
+                      badges.push(<span key="exp-soon" className="w-fit text-[11px] font-semibold text-warning bg-warning-subtle border border-warning-border px-1.5 py-0.5 rounded-md flex items-center gap-1"><Clock className="w-3 h-3" /> {days}d left</span>);
                     }
                   }
                 }

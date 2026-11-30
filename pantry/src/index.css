@@ -38,6 +38,18 @@
   --input: 40 10% 88%;
   --ring: 110 25% 38%;
 
+  /* Status colors — semantic roles. Text tokens meet 4.5:1 on background/card/subtle. */
+  --success: 162 94% 24%;
+  --success-subtle: 152 81% 96%;
+  --success-border: 152 76% 80%;
+  --warning: 26 90% 34%;
+  --warning-subtle: 48 100% 96%;
+  --warning-border: 48 97% 77%;
+  --warning-solid: 26 90% 37%;
+  --danger: 0 74% 42%;
+  --danger-subtle: 0 86% 97%;
+  --danger-border: 0 96% 89%;
+
   --radius: 0.625rem;
 }
 
@@ -70,6 +82,17 @@
   --border: 150 6% 20%;
   --input: 150 6% 20%;
   --ring: 110 30% 50%;
+
+  --success: 158 64% 52%;
+  --success-subtle: 160 60% 10%;
+  --success-border: 164 86% 20%;
+  --warning: 43 96% 56%;
+  --warning-subtle: 30 60% 10%;
+  --warning-border: 26 83% 31%;
+  --warning-solid: 26 90% 37%;
+  --danger: 0 91% 71%;
+  --danger-subtle: 0 55% 12%;
+  --danger-border: 0 70% 35%;
 }
 
 @theme inline {
@@ -93,6 +116,16 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
+  --color-success: hsl(var(--success));
+  --color-success-subtle: hsl(var(--success-subtle));
+  --color-success-border: hsl(var(--success-border));
+  --color-warning: hsl(var(--warning));
+  --color-warning-subtle: hsl(var(--warning-subtle));
+  --color-warning-border: hsl(var(--warning-border));
+  --color-warning-solid: hsl(var(--warning-solid));
+  --color-danger: hsl(var(--danger));
+  --color-danger-subtle: hsl(var(--danger-subtle));
+  --color-danger-border: hsl(var(--danger-border));
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

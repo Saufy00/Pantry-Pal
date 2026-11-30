@@ -24,7 +24,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Offline banner — slides in below the header when network is lost */}
       {!isOnline && (
-        <div className="sticky top-0 z-[60] flex items-center justify-center gap-2 bg-amber-700 text-white text-sm font-medium py-2 px-4 animate-in slide-in-from-top duration-300">
+        <div className="sticky top-0 z-[60] flex items-center justify-center gap-2 bg-warning-solid text-white text-sm font-medium py-2 px-4 animate-in slide-in-from-top duration-300">
           <WifiOff className="w-4 h-4 shrink-0" />
           <span>You're offline — changes will sync when reconnected</span>
         </div>
@@ -83,7 +83,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           {!isOnline && (
-            <span className="ml-auto flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400 font-medium">
+            <span className="ml-auto flex items-center gap-1 text-xs text-warning font-medium">
               <WifiOff className="w-3 h-3" /> Offline
             </span>
           )}

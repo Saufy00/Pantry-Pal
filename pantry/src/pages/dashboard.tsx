@@ -66,22 +66,22 @@ export default function Dashboard() {
       label: "In Stock",
       value: summary.data?.inStock ?? 0,
       icon: CheckCircle,
-      color: "text-emerald-600 dark:text-emerald-400",
-      bg: "bg-emerald-50 dark:bg-emerald-950/40",
+      color: "text-success",
+      bg: "bg-success-subtle",
     },
     {
       label: "Low",
       value: summary.data?.low ?? 0,
       icon: AlertTriangle,
-      color: "text-amber-600 dark:text-amber-400",
-      bg: "bg-amber-50 dark:bg-amber-950/40",
+      color: "text-warning",
+      bg: "bg-warning-subtle",
     },
     {
       label: "Out",
       value: summary.data?.out ?? 0,
       icon: XCircle,
-      color: "text-red-600 dark:text-red-400",
-      bg: "bg-red-50 dark:bg-red-950/40",
+      color: "text-danger",
+      bg: "bg-danger-subtle",
     },
   ];
 
@@ -160,7 +160,7 @@ export default function Dashboard() {
         <section className="mb-10">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
+              <AlertTriangle className="w-4 h-4 text-warning" />
               <h2 className="text-lg font-serif font-medium text-foreground">
                 Needs Restock
               </h2>
@@ -195,7 +195,7 @@ export default function Dashboard() {
             </div>
           ) : (
             <div className="bg-card/50 border border-dashed border-border/60 rounded-xl p-6 text-center">
-              <CheckCircle className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+              <CheckCircle className="w-8 h-8 text-success mx-auto mb-2" />
               <p className="text-sm text-muted-foreground">
                 Everything is well stocked!
               </p>
@@ -246,13 +246,13 @@ export default function Dashboard() {
                           orientation="vertical"
                           className="h-3.5"
                         />
-                        <span className="text-emerald-700 dark:text-emerald-400 tabular-nums" title="In stock" aria-label={`${cat.inStock} in stock`}>
+                        <span className="text-success tabular-nums" title="In stock" aria-label={`${cat.inStock} in stock`}>
                           {cat.inStock} <span className="hidden sm:inline">in</span>
                         </span>
-                        <span className="text-amber-700 dark:text-amber-400 tabular-nums" title="Low" aria-label={`${cat.low} low`}>
+                        <span className="text-warning tabular-nums" title="Low" aria-label={`${cat.low} low`}>
                           {cat.low} <span className="hidden sm:inline">low</span>
                         </span>
-                        <span className="text-red-700 dark:text-red-400 tabular-nums" title="Out" aria-label={`${cat.out} out`}>
+                        <span className="text-danger tabular-nums" title="Out" aria-label={`${cat.out} out`}>
                           {cat.out} <span className="hidden sm:inline">out</span>
                         </span>
                       </div>

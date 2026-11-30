@@ -368,10 +368,10 @@ export default function ItemDetail() {
                     const expDate = startOfDay(new Date(data.expirationDate));
                     const now = startOfDay(new Date());
                     if (isBefore(expDate, now)) {
-                      return <span className="text-red-600">Expired {format(expDate, "MMM d, yyyy")}</span>;
+                      return <span className="text-danger">Expired {format(expDate, "MMM d, yyyy")}</span>;
                     }
                     const days = differenceInDays(expDate, now);
-                    return <span className={days <= 14 ? "text-amber-600" : ""}>Expires in {days} days ({format(expDate, "MMM d, yyyy")})</span>;
+                    return <span className={days <= 14 ? "text-warning" : ""}>Expires in {days} days ({format(expDate, "MMM d, yyyy")})</span>;
                   })()}
                 </p>
               )}
@@ -420,7 +420,7 @@ export default function ItemDetail() {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 rounded-full text-xs px-3.5 shrink-0 ml-3"
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7 rounded-full text-xs px-3.5 shrink-0 ml-3"
                       onClick={() => setEditProductId(null)}
                     >
                       Unlink
@@ -572,7 +572,7 @@ export default function ItemDetail() {
             <AlertDialogTrigger asChild>
               <Button
                 variant="outline"
-                className="rounded-full gap-2 text-red-600 hover:text-red-700 border-red-200 hover:border-red-300 dark:text-red-400 dark:border-red-800 dark:hover:border-red-700"
+                className="rounded-full gap-2 text-danger hover:text-danger border-danger-border hover:bg-danger-subtle"
               >
                 <Trash2 className="w-4 h-4" />
                 Delete
@@ -590,7 +590,7 @@ export default function ItemDetail() {
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={handleDelete}
-                  className="bg-red-600 text-white hover:bg-red-700"
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >
                   {deleteItem.isPending ? "Deleting…" : "Delete"}
                 </AlertDialogAction>

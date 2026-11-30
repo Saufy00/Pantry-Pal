@@ -188,7 +188,7 @@ export default function Shopping() {
                   <button
                     onClick={() => handleDeleteCustom(item.id)}
                     aria-label={`Delete ${item.name}`}
-                    className="text-muted-foreground hover:text-red-500 transition-colors -m-2 p-2 rounded-full"
+                    className="text-muted-foreground hover:text-destructive transition-colors -m-2 p-2 rounded-full"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
