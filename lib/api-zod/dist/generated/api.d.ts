@@ -578,15 +578,15 @@ export declare const ListCategoriesResponseItem: zod.ZodObject<{
     low: zod.ZodNumber;
     out: zod.ZodNumber;
 }, "strip", zod.ZodTypeAny, {
-    category: string;
     low: number;
     out: number;
+    category: string;
     total: number;
     inStock: number;
 }, {
-    category: string;
     low: number;
     out: number;
+    category: string;
     total: number;
     inStock: number;
 }>;
@@ -597,15 +597,15 @@ export declare const ListCategoriesResponse: zod.ZodArray<zod.ZodObject<{
     low: zod.ZodNumber;
     out: zod.ZodNumber;
 }, "strip", zod.ZodTypeAny, {
-    category: string;
     low: number;
     out: number;
+    category: string;
     total: number;
     inStock: number;
 }, {
-    category: string;
     low: number;
     out: number;
+    category: string;
     total: number;
     inStock: number;
 }>, "many">;
@@ -619,15 +619,15 @@ export declare const ListLocationsResponseItem: zod.ZodObject<{
     low: zod.ZodNumber;
     out: zod.ZodNumber;
 }, "strip", zod.ZodTypeAny, {
-    location: string;
     low: number;
     out: number;
+    location: string;
     total: number;
     inStock: number;
 }, {
-    location: string;
     low: number;
     out: number;
+    location: string;
     total: number;
     inStock: number;
 }>;
@@ -638,15 +638,15 @@ export declare const ListLocationsResponse: zod.ZodArray<zod.ZodObject<{
     low: zod.ZodNumber;
     out: zod.ZodNumber;
 }, "strip", zod.ZodTypeAny, {
-    location: string;
     low: number;
     out: number;
+    location: string;
     total: number;
     inStock: number;
 }, {
-    location: string;
     low: number;
     out: number;
+    location: string;
     total: number;
     inStock: number;
 }>, "many">;
