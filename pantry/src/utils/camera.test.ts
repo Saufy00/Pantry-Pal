@@ -34,11 +34,26 @@ describe("sortCameras", () => {
     expect(input).toEqual(copy);
   });
 
-  // Known quirk: on Chrome Android labels ("camera2 0, facing back") the regex
-  // captures the "2" of "camera2", so all rear lenses tie and the lens-number
-  // preference has no effect. Documented here; behaviour intentionally unchanged.
-  it("ties rear lenses on Chrome Android style labels", () => {
-    expect(getCameraScore("camera2 0, facing back")).toBe(getCameraScore("camera2 2, facing back"));
+  it("reads the lens number on Chrome Android style labels", () => {
+    expect(getCameraScore("camera2 0, facing back")).toBe(70);
+    expect(getCameraScore("camera2 0, facing back")).toBeGreaterThan(
+      getCameraScore("camera2 2, facing back"),
+    );
+  });
+
+  it("puts the main rear lens first on a typical Android phone", () => {
+    const sorted = sortCameras([
+      { label: "camera2 1, facing front" },
+      { label: "camera2 3, facing back" },
+      { label: "camera2 2, facing back" },
+      { label: "camera2 0, facing back" },
+    ]);
+    expect(sorted.map((d) => d.label)).toEqual([
+      "camera2 0, facing back",
+      "camera2 2, facing back",
+      "camera2 3, facing back",
+      "camera2 1, facing front",
+    ]);
   });
 });
 

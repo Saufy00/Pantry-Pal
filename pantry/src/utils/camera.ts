@@ -21,7 +21,9 @@ export function getCameraScore(label: string): number {
   if (lower.includes("back") || lower.includes("environment") || lower.includes("rear")) {
     score += 50;
   }
-  const match = lower.match(/camera\s*(\d+)/);
+  // Lens number follows the word "camera", optionally with a driver suffix:
+  // "Camera 0" and Chrome Android's "camera2 0, facing back" both mean lens 0.
+  const match = lower.match(/camera\d*\s+(\d+)/);
   if (match) score += 20 - parseInt(match[1], 10);
   return score;
 }
