@@ -1,6 +1,6 @@
 # Snap Product: add items by photo, with automatic categories
 
-Status: DRAFT, awaiting approval. Date: 2026-11-30.
+Status: Approved and implemented. Date: 2026-11-30.
 
 ## Intent and why
 

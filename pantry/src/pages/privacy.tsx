@@ -18,7 +18,7 @@ export default function PrivacyPolicy() {
           Privacy Policy
         </h1>
         <p className="text-sm text-muted-foreground mb-8">
-          Last updated: June 30, 2026
+          Last updated: November 30, 2026
         </p>
 
         <section className="space-y-4">
@@ -65,6 +65,9 @@ export default function PrivacyPolicy() {
           <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1.5">
             <li>
               <strong>Open Food Facts API:</strong> When you scan a product barcode, the application queries Open Food Facts to automatically populate product names and categories. No personal data or user identifiers are sent during these queries.
+            </li>
+            <li>
+              <strong>Google Gemini (Snap product):</strong> Only when you choose to take or pick a photo with "Snap product", that photo is sent to Google (Gemini) so it can read the product label (name, brand, size, and category). Google processes it under its own terms. The app does not store the photo, and nothing is sent unless you choose to take or pick one.
             </li>
           </ul>
 

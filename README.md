@@ -112,6 +112,10 @@ See `.env.example` for all required and optional variables.
 | `NODE_ENV` | No | `development` or `production` |
 | `LOG_LEVEL` | No | Pino log level (default: `info`) |
 | `SESSION_SECRET` | No | Secret for session signing |
+| `GEMINI_API_KEY` | No | Google Gemini API key for "Snap product" photo identification. Server-side only: never put it in client code. Without it, `POST /api/products/identify` answers 503 and the app falls back to manual entry |
+| `GEMINI_MODEL` | No | Gemini model used for identification (default: `gemini-2.5-flash`) |
+
+**About `GEMINI_API_KEY`:** the app has no login, so the identify endpoint is public. Use a free-tier key with no billing attached, otherwise strangers could spend a billed key. The endpoint is rate limited to 10 requests/min per IP, and photos are limited to about 1.5 MB (base64).
 
 ## License
 
