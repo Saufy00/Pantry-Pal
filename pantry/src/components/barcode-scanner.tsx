@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader, NotFoundException } from "@zxing/library";
 import { triggerHaptic } from "@/utils/scan-feedback";
-import { classifyCameraError, sortCameras, type ScanError } from "@/utils/camera";
+import {
+  buildConstraintAttempts,
+  classifyCameraError,
+  findCameraIndex,
+  isConstraintError,
+  sortCameras,
+  type ScanError,
+} from "@/utils/camera";
 import { SwitchCamera } from "lucide-react";
 
 export type { ScanError };
@@ -25,13 +32,18 @@ export function BarcodeScanner({
   
   const [flash, setFlash] = useState(false);
   const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
-  const [cameraIndex, setCameraIndex] = useState(0);
+  // Bumped to (re)open the camera; the device to open is held in targetIdRef.
+  const [openNonce, setOpenNonce] = useState(0);
+  const targetIdRef = useRef<string | null>(null);
+  const currentIdRef = useRef<string | null>(null);
+  const hasPermissionRef = useRef(false);
   const [isSwitching, setIsSwitching] = useState(false);
 
   const onScanRef = useRef(onScan);
   onScanRef.current = onScan;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+  const availableCamerasRef = useRef<MediaDeviceInfo[]>([]);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
 
@@ -53,38 +65,66 @@ export function BarcodeScanner({
       codeReaderRef.current = new BrowserMultiFormatReader();
     }
 
+    // Opens a stream, loosening constraints on Overconstrained/NotFound errors.
+    // The first open may show a permission prompt, so it gets a longer timeout.
+    const openStream = async (): Promise<MediaStream> => {
+      const timeoutMs = hasPermissionRef.current ? 3000 : 30000;
+      let lastErr: unknown;
+      for (const constraints of buildConstraintAttempts(targetIdRef.current)) {
+        let timedOut = false;
+        try {
+          return await new Promise<MediaStream>((resolve, reject) => {
+            const timer = setTimeout(() => {
+              timedOut = true;
+              reject(new Error("Camera initialization timed out (Driver freeze)"));
+            }, timeoutMs);
+            navigator.mediaDevices.getUserMedia(constraints).then(
+              (s) => {
+                clearTimeout(timer);
+                // Stream arrived after we gave up: release the hardware.
+                if (timedOut) s.getTracks().forEach((t) => t.stop());
+                else resolve(s);
+              },
+              (e) => {
+                clearTimeout(timer);
+                reject(e);
+              },
+            );
+          });
+        } catch (err) {
+          lastErr = err;
+          if (!isConstraintError(err)) throw err;
+        }
+      }
+      throw lastErr;
+    };
+
     const initCamera = async () => {
       if (!isMounted) return;
       try {
-        let queue = availableCameras;
-        
-        if (queue.length === 0) {
-          const devices = await navigator.mediaDevices.enumerateDevices();
-          const videoDevices = devices.filter(d => d.kind === 'videoinput');
-          if (videoDevices.length === 0) throw new Error("No camera devices found.");
-          
-          queue = sortCameras(videoDevices);
-          setAvailableCameras(queue);
-        }
+        const stream = await openStream();
 
-        const targetCamera = queue[cameraIndex];
-        if (!targetCamera) throw new Error("Camera index out of bounds");
-
-        const stream = await Promise.race([
-          navigator.mediaDevices.getUserMedia({ 
-            video: { 
-              deviceId: { exact: targetCamera.deviceId }
-            } 
-          }),
-          new Promise((_, r) => setTimeout(() => r(new Error("Camera initialization timed out (Driver freeze)")), 3000))
-        ]) as MediaStream;
-        
         if (!isMounted) {
           stream.getTracks().forEach(t => t.stop());
           return;
         }
 
+        hasPermissionRef.current = true;
+        currentIdRef.current = stream.getVideoTracks()[0]?.getSettings().deviceId ?? null;
         streamRef.current = stream;
+
+        // Permission is now granted, so enumerateDevices() returns real ids and labels.
+        if (availableCamerasRef.current.length === 0) {
+          try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const cams = sortCameras(devices.filter((d) => d.kind === "videoinput" && d.deviceId));
+            availableCamerasRef.current = cams;
+            if (isMounted) setAvailableCameras(cams);
+          } catch {
+            // Switching cameras is optional; scanning still works.
+          }
+        }
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
@@ -130,18 +170,21 @@ export function BarcodeScanner({
       stopStream();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, cameraIndex]);
+  }, [active, openNonce]);
 
   const cycleCamera = async () => {
-    if (availableCameras.length <= 1 || isSwitching) return;
+    const cams = availableCameras;
+    if (cams.length <= 1 || isSwitching) return;
     setIsSwitching(true);
-    
+
     stopStream();
-    
-    // CRITICAL: Wait 750ms for Android driver to safely release the hardware lens 
-    await new Promise(r => setTimeout(r, 750));
-    
-    setCameraIndex((prev) => (prev + 1) % availableCameras.length);
+
+    // CRITICAL: Wait 750ms for Android driver to safely release the hardware lens
+    await new Promise((r) => setTimeout(r, 750));
+
+    const current = findCameraIndex(cams, currentIdRef.current);
+    targetIdRef.current = cams[(current + 1) % cams.length].deviceId;
+    setOpenNonce((n) => n + 1);
   };
 
   if (!active) return null;

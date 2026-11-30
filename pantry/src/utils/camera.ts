@@ -51,3 +51,30 @@ export function classifyCameraError(err: unknown): ScanError {
   }
   return { type: "unknown", message: `Error: ${raw}` };
 }
+
+/**
+ * Constraint sets to try, in order, when opening a camera.
+ * Exact device ids are only valid once camera permission has been granted
+ * (before that enumerateDevices() returns empty ids), so with no id we ask
+ * for the rear camera by facing mode instead, and always end with a plain
+ * `video: true` fallback.
+ */
+export function buildConstraintAttempts(deviceId?: string | null): MediaStreamConstraints[] {
+  const attempts: MediaStreamConstraints[] = [];
+  if (deviceId) attempts.push({ video: { deviceId: { exact: deviceId } } });
+  attempts.push({ video: { facingMode: { ideal: "environment" } } });
+  attempts.push({ video: true });
+  return attempts;
+}
+
+/** True for failures where trying looser constraints can help. */
+export function isConstraintError(err: unknown): boolean {
+  const name = (err as { name?: string } | null)?.name ?? "";
+  return name === "OverconstrainedError" || name === "NotFoundError";
+}
+
+/** Index of the device with this id, or -1. */
+export function findCameraIndex(devices: { deviceId: string }[], deviceId?: string | null): number {
+  if (!deviceId) return -1;
+  return devices.findIndex((d) => d.deviceId === deviceId);
+}

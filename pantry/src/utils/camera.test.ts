@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { classifyCameraError, getCameraScore, sortCameras } from "./camera";
+import {
+  buildConstraintAttempts,
+  classifyCameraError,
+  findCameraIndex,
+  getCameraScore,
+  isConstraintError,
+  sortCameras,
+} from "./camera";
 
 describe("getCameraScore", () => {
   it("penalises front cameras", () => {
@@ -81,5 +88,44 @@ describe("classifyCameraError", () => {
   it("handles non-Error values", () => {
     expect(classifyCameraError("boom").message).toBe("Error: boom");
     expect(classifyCameraError(undefined).type).toBe("unknown");
+  });
+});
+
+describe("buildConstraintAttempts", () => {
+  it("never uses an exact device id when none is known (pre-permission)", () => {
+    const attempts = buildConstraintAttempts(null);
+    expect(JSON.stringify(attempts)).not.toContain("exact");
+    expect(attempts[0]).toEqual({ video: { facingMode: { ideal: "environment" } } });
+    expect(attempts.at(-1)).toEqual({ video: true });
+  });
+
+  it("treats an empty id like no id", () => {
+    expect(buildConstraintAttempts("")).toEqual(buildConstraintAttempts(null));
+  });
+
+  it("tries the exact id first, then loosens", () => {
+    const attempts = buildConstraintAttempts("abc");
+    expect(attempts).toHaveLength(3);
+    expect(attempts[0]).toEqual({ video: { deviceId: { exact: "abc" } } });
+  });
+});
+
+describe("isConstraintError", () => {
+  it("matches constraint-style failures only", () => {
+    expect(isConstraintError({ name: "OverconstrainedError" })).toBe(true);
+    expect(isConstraintError({ name: "NotFoundError" })).toBe(true);
+    expect(isConstraintError({ name: "NotAllowedError" })).toBe(false);
+    expect(isConstraintError({ name: "NotReadableError" })).toBe(false);
+    expect(isConstraintError(null)).toBe(false);
+  });
+});
+
+describe("findCameraIndex", () => {
+  const devices = [{ deviceId: "a" }, { deviceId: "b" }];
+  it("finds the active camera", () => expect(findCameraIndex(devices, "b")).toBe(1));
+  it("returns -1 when unknown or empty", () => {
+    expect(findCameraIndex(devices, "zzz")).toBe(-1);
+    expect(findCameraIndex(devices, "")).toBe(-1);
+    expect(findCameraIndex(devices, undefined)).toBe(-1);
   });
 });
