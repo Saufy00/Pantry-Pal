@@ -29,6 +29,26 @@ function invalidateItemQueries(qc: ReturnType<typeof useQueryClient>, id?: numbe
   if (id) qc.invalidateQueries({ queryKey: getGetItemQueryKey(id) });
 }
 
+/**
+ * Applies a change to every cached copy of an item (all list filters, the
+ * needs-restock list and the detail query) so the UI responds instantly.
+ * The follow-up invalidation reconciles with the server, and also repairs
+ * the cache if the request failed.
+ */
+function patchCachedItem(
+  qc: ReturnType<typeof useQueryClient>,
+  id: number,
+  patch: (item: Item) => Item,
+) {
+  const mapList = (old: unknown) =>
+    Array.isArray(old) ? old.map((i: Item) => (i.id === id ? patch(i) : i)) : old;
+  qc.setQueriesData({ queryKey: getListItemsQueryKey() }, mapList);
+  qc.setQueriesData({ queryKey: getGetNeedsRestockQueryKey() }, mapList);
+  qc.setQueryData(getGetItemQueryKey(id), (old: unknown) =>
+    old && !Array.isArray(old) ? patch(old as Item) : old,
+  );
+}
+
 export function ItemCard({ item, hideCategory }: ItemCardProps) {
   const queryClient = useQueryClient();
   const updateStatus = useUpdateItemStatus();
@@ -37,25 +57,29 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
   const handleStatusCycle = (e: React.MouseEvent) => {
     e.preventDefault();
     const nextStatus = cycleStatus(item.status as ItemStatus);
+    patchCachedItem(queryClient, item.id, (i) => ({ ...i, status: nextStatus }));
+    toast.success(`${item.name} → ${getStatusLabel(nextStatus)}`);
     updateStatus.mutate(
       { id: item.id, data: { status: nextStatus } },
       {
-        onSuccess: () => {
-          invalidateItemQueries(queryClient, item.id);
-          toast.success(`${item.name} → ${getStatusLabel(nextStatus)}`);
-        },
-        onError: () => toast.error("Failed to update status"),
+        onSettled: () => invalidateItemQueries(queryClient, item.id),
+        onError: () => toast.error(`Couldn't update ${item.name}. Reverted.`),
       }
     );
   };
 
   const handleQty = (e: React.MouseEvent, delta: number) => {
     e.preventDefault();
+    if (delta < 0 && currentQty <= 0) return;
+    patchCachedItem(queryClient, item.id, (i) => ({
+      ...i,
+      quantity: String(Math.max(0, (parseFloat(i.quantity ?? "0") || 0) + delta)),
+    }));
     adjustQty.mutate(
       { id: item.id, data: { delta } },
       {
-        onSuccess: () => invalidateItemQueries(queryClient, item.id),
-        onError: () => toast.error("Failed to update quantity"),
+        onSettled: () => invalidateItemQueries(queryClient, item.id),
+        onError: () => toast.error(`Couldn't update ${item.name}. Reverted.`),
       }
     );
   };
@@ -122,7 +146,7 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
         <div className="relative z-10 flex items-center gap-2">
           <button
             onClick={(e) => handleQty(e, -1)}
-            disabled={adjustQty.isPending || currentQty <= 0}
+            disabled={currentQty <= 0}
             className="w-10 h-10 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-secondary active:scale-90 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
             aria-label="Decrease quantity"
           >
@@ -140,7 +164,6 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
 
           <button
             onClick={(e) => handleQty(e, 1)}
-            disabled={adjustQty.isPending}
             className="w-10 h-10 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-secondary active:scale-90 transition-all disabled:opacity-30"
             aria-label="Increase quantity"
           >
