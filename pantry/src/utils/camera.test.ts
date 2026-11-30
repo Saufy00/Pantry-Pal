@@ -6,7 +6,10 @@ import {
   findCameraIndex,
   getCameraScore,
   isConstraintError,
+  meanLuma,
+  nextUntriedCamera,
   sortCameras,
+  BLACK_FRAME_LUMA,
 } from "./camera";
 
 describe("getCameraScore", () => {
@@ -141,5 +144,39 @@ describe("classifyCameraError constraint detail", () => {
 describe("describeConstraints", () => {
   it("labels each attempt", () => {
     expect(buildConstraintAttempts("abc").map(describeConstraints)).toEqual(["deviceId", "facingMode", "any"]);
+  });
+});
+
+describe("meanLuma", () => {
+  const frame = (r: number, g: number, b: number, n = 4) =>
+    Array.from({ length: n }, () => [r, g, b, 255]).flat();
+
+  it("is 0 for black and ~255 for white", () => {
+    expect(meanLuma(frame(0, 0, 0))).toBe(0);
+    expect(meanLuma(frame(255, 255, 255))).toBeCloseTo(255);
+  });
+
+  it("flags near-black sensor noise as black but not a dim room", () => {
+    expect(meanLuma(frame(3, 4, 2))).toBeLessThan(BLACK_FRAME_LUMA);
+    expect(meanLuma(frame(40, 35, 30))).toBeGreaterThan(BLACK_FRAME_LUMA);
+  });
+
+  it("handles empty input", () => expect(meanLuma([])).toBe(0));
+});
+
+describe("nextUntriedCamera", () => {
+  const cams = sortCameras([
+    { deviceId: "front", label: "camera2 1, facing front" },
+    { deviceId: "wide", label: "camera2 2, facing back" },
+    { deviceId: "main", label: "camera2 0, facing back" },
+  ]);
+
+  it("returns the best untried rear camera", () => {
+    expect(nextUntriedCamera(cams, new Set())).toBe("main");
+    expect(nextUntriedCamera(cams, new Set(["main"]))).toBe("wide");
+  });
+
+  it("never falls back to the front camera", () => {
+    expect(nextUntriedCamera(cams, new Set(["main", "wide"]))).toBeNull();
   });
 });

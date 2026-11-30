@@ -90,3 +90,29 @@ export function describeConstraints(c: MediaStreamConstraints): string {
   }
   return "custom";
 }
+
+/** Mean brightness below this (0–255) counts as a black frame. */
+export const BLACK_FRAME_LUMA = 12;
+
+/** Mean luma (0–255) of RGBA pixel data, e.g. from canvas getImageData(). */
+export function meanLuma(rgba: ArrayLike<number>): number {
+  const pixels = Math.floor(rgba.length / 4);
+  if (pixels === 0) return 0;
+  let sum = 0;
+  for (let i = 0; i < pixels * 4; i += 4) {
+    sum += 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
+  }
+  return sum / pixels;
+}
+
+/**
+ * Next camera to try after a black feed: the best-ranked one not yet tried,
+ * skipping front cameras (useless for scanning). `cams` must be ranked best-first.
+ */
+export function nextUntriedCamera(
+  cams: { deviceId: string; label: string }[],
+  tried: ReadonlySet<string>,
+): string | null {
+  const next = cams.find((c) => !tried.has(c.deviceId) && getCameraScore(c.label) > -100);
+  return next ? next.deviceId : null;
+}

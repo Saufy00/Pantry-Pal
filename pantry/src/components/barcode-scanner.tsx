@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { BrowserMultiFormatReader, NotFoundException } from "@zxing/library";
+import {
+  BrowserMultiFormatReader,
+  ChecksumException,
+  FormatException,
+  NotFoundException,
+} from "@zxing/library";
 import { triggerHaptic } from "@/utils/scan-feedback";
 import {
   buildConstraintAttempts,
@@ -7,7 +12,10 @@ import {
   describeConstraints,
   findCameraIndex,
   isConstraintError,
+  meanLuma,
+  nextUntriedCamera,
   sortCameras,
+  BLACK_FRAME_LUMA,
   type ScanError,
 } from "@/utils/camera";
 import { SwitchCamera } from "lucide-react";
@@ -39,6 +47,13 @@ export function BarcodeScanner({
   const currentIdRef = useRef<string | null>(null);
   const hasPermissionRef = useRef(false);
   const [isSwitching, setIsSwitching] = useState(false);
+  // Cameras opened this session; used to walk past lenses that stream black frames.
+  const triedIdsRef = useRef<Set<string>>(new Set());
+  // Auto-advance past black lenses only until the user picks a lens themselves.
+  const autoAdvanceRef = useRef(true);
+  const [blackFeed, setBlackFeed] = useState(false);
+  const [debugInfo, setDebugInfo] = useState("");
+  const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
 
   const onScanRef = useRef(onScan);
   onScanRef.current = onScan;
@@ -114,6 +129,7 @@ export function BarcodeScanner({
 
         hasPermissionRef.current = true;
         currentIdRef.current = stream.getVideoTracks()[0]?.getSettings().deviceId ?? null;
+        if (currentIdRef.current) triedIdsRef.current.add(currentIdRef.current);
         streamRef.current = stream;
 
         // Permission is now granted, so enumerateDevices() returns real ids and labels.
@@ -134,12 +150,52 @@ export function BarcodeScanner({
         }
 
         setIsSwitching(false);
+        setBlackFeed(false);
 
-        const scanLoop = async () => {
-          if (!isMounted || !videoRef.current) return;
-          if (!pausedRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
+        // Some Android lenses (wide/macro/depth) open fine but only stream black
+        // frames. Sample the feed; if it stays black, move on to the next lens.
+        const checkFeed = (attempt: number) => {
+          const v = videoRef.current;
+          if (!isMounted || !v) return;
+          let luma = 0;
+          if (v.videoWidth > 0) {
             try {
-              const result = await codeReaderRef.current?.decodeFromVideoElement(videoRef.current);
+              const canvas = document.createElement("canvas");
+              canvas.width = 32;
+              canvas.height = 32;
+              const ctx = canvas.getContext("2d", { willReadFrequently: true });
+              ctx?.drawImage(v, 0, 0, 32, 32);
+              luma = ctx ? meanLuma(ctx.getImageData(0, 0, 32, 32).data) : 0;
+            } catch {
+              return; // Can't sample; don't guess.
+            }
+          }
+          const label = stream.getVideoTracks()[0]?.label ?? "?";
+          setDebugInfo(`${label} · ${v.videoWidth}x${v.videoHeight} · luma ${luma.toFixed(1)}`);
+          if (luma >= BLACK_FRAME_LUMA) return;
+          // Give exposure a moment to settle before judging the lens.
+          if (attempt < 2) {
+            setTimeout(() => checkFeed(attempt + 1), 1500);
+            return;
+          }
+          const next = autoAdvanceRef.current
+            ? nextUntriedCamera(availableCamerasRef.current, triedIdsRef.current)
+            : null;
+          if (next) void switchTo(next);
+          else setBlackFeed(true);
+        };
+        setTimeout(() => checkFeed(1), 1500);
+
+        // Decode one frame per tick with zxing's synchronous decode(). Do NOT use
+        // decodeFromVideoElement(): it calls reset() (which clears the video's
+        // srcObject) and then waits for a 'playing' event that never fires on an
+        // already-playing video, so it both blanks the feed and never decodes.
+        const scanLoop = () => {
+          if (!isMounted || !videoRef.current) return;
+          const v = videoRef.current;
+          if (!pausedRef.current && v.readyState >= v.HAVE_CURRENT_DATA && v.videoWidth > 0) {
+            try {
+              const result = codeReaderRef.current?.decode(v);
               if (result && !pausedRef.current) {
                 setFlash(true);
                 setTimeout(() => setFlash(false), 300);
@@ -147,12 +203,13 @@ export function BarcodeScanner({
                 onScanRef.current(result.getText());
               }
             } catch (err) {
-              if (!(err instanceof NotFoundException)) {
-                // Ignore silent parsing errors on bad frames
+              // NotFound / checksum / format errors just mean "no barcode in this frame".
+              if (!(err instanceof NotFoundException || err instanceof ChecksumException || err instanceof FormatException)) {
+                console.warn("Barcode decode failed", err);
               }
             }
           }
-          setTimeout(scanLoop, 250); // Scan every 250ms (4 FPS) to save battery and avoid lockups
+          setTimeout(scanLoop, 250); // 4 FPS to save battery and avoid lockups
         };
 
         scanLoop();
@@ -179,19 +236,21 @@ export function BarcodeScanner({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, openNonce]);
 
+  const switchTo = async (deviceId: string) => {
+    setIsSwitching(true);
+    stopStream();
+    // CRITICAL: Wait 750ms for Android driver to safely release the hardware lens
+    await new Promise((r) => setTimeout(r, 750));
+    targetIdRef.current = deviceId;
+    setOpenNonce((n) => n + 1);
+  };
+
   const cycleCamera = async () => {
     const cams = availableCameras;
     if (cams.length <= 1 || isSwitching) return;
-    setIsSwitching(true);
-
-    stopStream();
-
-    // CRITICAL: Wait 750ms for Android driver to safely release the hardware lens
-    await new Promise((r) => setTimeout(r, 750));
-
+    autoAdvanceRef.current = false;
     const current = findCameraIndex(cams, currentIdRef.current);
-    targetIdRef.current = cams[(current + 1) % cams.length].deviceId;
-    setOpenNonce((n) => n + 1);
+    await switchTo(cams[(current + 1) % cams.length].deviceId);
   };
 
   if (!active) return null;
@@ -226,6 +285,21 @@ export function BarcodeScanner({
         </button>
       )}
       
+      {blackFeed && !isSwitching && (
+        <div className="absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 pointer-events-none">
+          <p className="bg-black/70 text-white text-sm rounded-lg px-3 py-2 text-center max-w-[280px]">
+            No image from this camera.
+            {availableCameras.length > 1 ? " Tap the switch button to try another lens." : ""}
+          </p>
+        </div>
+      )}
+
+      {debug && debugInfo && (
+        <p className="absolute left-2 bottom-2 z-30 max-w-[90%] text-[10px] font-mono text-white/80 bg-black/60 rounded px-1.5 py-0.5 pointer-events-none break-all">
+          {debugInfo} · cams {availableCameras.length} · build {__BUILD_ID__}
+        </p>
+      )}
+
       {flash && <div className="absolute inset-0 border-4 border-green-500 rounded-xl pointer-events-none opacity-100 z-10" />}
       {paused && <div className="absolute inset-0 bg-black/60 z-10 pointer-events-none backdrop-blur-sm" />}
     </div>
