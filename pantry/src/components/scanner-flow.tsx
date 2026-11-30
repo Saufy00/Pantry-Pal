@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { assertSavedRecord } from "@/utils/saved-record";
 
 interface ScannerFlowProps {
   onProductSelected: (product: Product) => void;
@@ -213,7 +214,14 @@ export function ScannerFlow({ onProductSelected, onQuickAdd }: ScannerFlowProps)
                     category: (formData.get("category") as string).trim(),
                   }
                 }, {
-                  onSuccess: async (newProduct) => {
+                  onSuccess: async (response) => {
+                    let newProduct: Product;
+                    try {
+                      newProduct = assertSavedRecord<Product>(response, "Product");
+                    } catch (err: any) {
+                      toast.error(err.message, { duration: 15000 });
+                      return;
+                    }
                     // Automatically add to pantry if Quick Add is available
                     if (onQuickAdd) {
                        try {

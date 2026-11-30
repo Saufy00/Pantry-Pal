@@ -25,6 +25,7 @@ import {
 import { ArrowLeft, Calendar } from "lucide-react";
 import { Link } from "wouter";
 import { ScannerFlow } from "@/components/scanner-flow";
+import { assertSavedRecord } from "@/utils/saved-record";
 import { ProductAutocomplete } from "@/components/product-autocomplete";
 import { addDays, addMonths, format } from "date-fns";
 
@@ -121,7 +122,7 @@ export default function NewItem() {
             }} 
             onQuickAdd={async (product) => {
               // Create default pantry item (Qty: 1, Location: Pantry)
-              await createItem.mutateAsync({
+              const created = await createItem.mutateAsync({
                 data: {
                   name: product.name,
                   category: product.category || "Uncategorized",
@@ -131,6 +132,8 @@ export default function NewItem() {
                   productId: product.id,
                 }
               });
+              // Throws (and the scanner shows the reason) unless a real item came back.
+              assertSavedRecord(created, "Pantry item");
               
               // Invalidate caches
               queryClient.invalidateQueries({ queryKey: getListItemsQueryKey() });
