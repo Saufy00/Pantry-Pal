@@ -55,6 +55,17 @@ const limiter = rateLimit({
 });
 app.use("/api", limiter);
 
+// Larger JSON limit for photo uploads; must precede the global parser
+// (body-parser skips bodies that are already parsed).
+app.use("/api/products/identify", express.json({ limit: "1.5mb" }));
+app.use("/api/products/identify", (err: any, _req: Request, res: Response, next: NextFunction) => {
+  if (err?.type === "entity.too.large") {
+    res.status(413).json({ error: "image_too_large" });
+    return;
+  }
+  next(err);
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
