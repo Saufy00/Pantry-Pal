@@ -304,7 +304,7 @@ export default function ItemDetail() {
           <button
             onClick={handleStatusCycle}
             disabled={updateStatus.isPending}
-            className={`shrink-0 px-3 py-1.5 text-xs font-semibold rounded-full transition-all hover:scale-105 active:scale-95 border ${getStatusClasses(data.status as ItemStatus)}`}
+            className={`shrink-0 px-3 py-1.5 text-xs font-semibold rounded-full transition-all motion-safe:hover:scale-105 active:scale-95 border ${getStatusClasses(data.status as ItemStatus)}`}
           >
             {getStatusLabel(data.status as ItemStatus)}
           </button>

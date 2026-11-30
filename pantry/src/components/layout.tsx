@@ -34,7 +34,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl hidden md:block">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-sm group-hover:-translate-y-0.5 transition-transform duration-200">
+            <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-sm motion-safe:group-hover:-translate-y-0.5 transition-transform duration-200">
               <Package className="w-4 h-4" />
             </div>
             <span className="font-serif font-semibold text-lg tracking-tight text-foreground">

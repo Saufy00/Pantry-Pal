@@ -136,7 +136,7 @@ export function ItemCard({ item, hideCategory }: ItemCardProps) {
           <button
             onClick={handleStatusCycle}
             aria-label={`Status ${getStatusLabel(item.status as ItemStatus)}. Tap to change.`}
-            className={`relative z-10 shrink-0 px-3 py-1.5 min-h-8 text-xs font-semibold rounded-full transition-all hover:scale-105 active:scale-95 border ${getStatusClasses(item.status as ItemStatus)}`}
+            className={`relative z-10 shrink-0 px-3 py-1.5 min-h-8 text-xs font-semibold rounded-full transition-all motion-safe:hover:scale-105 active:scale-95 border ${getStatusClasses(item.status as ItemStatus)}`}
           >
             {getStatusLabel(item.status as ItemStatus)}
           </button>

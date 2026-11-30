@@ -1,4 +1,5 @@
 import { Switch, Route, Router as WouterRouter } from "wouter";
+import { MotionConfig } from "framer-motion";
 import { QueryClient, QueryClientProvider, QueryCache } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -94,6 +95,7 @@ function AppServices() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <MotionConfig reducedMotion="user">
       <TooltipProvider>
         <AppServices />
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
@@ -113,6 +115,7 @@ function App() {
           }}
         />
       </TooltipProvider>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }
