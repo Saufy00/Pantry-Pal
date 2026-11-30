@@ -68,7 +68,10 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg}"]
+        globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
+        // Don't answer /api/* page navigations with the cached app shell;
+        // let them reach the API (otherwise they render the app's 404 page).
+        navigateFallbackDenylist: [/^\/api\//]
       }
     })
   ],
