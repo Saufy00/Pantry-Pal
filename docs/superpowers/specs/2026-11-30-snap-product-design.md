@@ -16,7 +16,8 @@ Idea: photograph the product and let a vision AI read the label
 
 ## Goals
 
-- **Snap product is the first and primary way to add an item.** Barcode scan
+- **Snap product is the first and primary way to add an item.** The photo can be
+  taken on the spot **or picked from the phone's existing photos**. Barcode scan
   and "type it" remain available as secondary options.
 - One photo gives a pre-filled, editable confirmation (name, brand, size, category).
 - Confirmation is a **separate popup**, not an overlay inside the camera frame.
@@ -30,7 +31,8 @@ Idea: photograph the product and let a vision AI read the label
 
 - Scraping Shopee / Lotus's or any retailer site.
 - Paid barcode databases; contributing products back to Open Food Facts.
-- Several products in one photo; batch shopping-trip mode.
+- Several products in one photo; picking several photos at once; batch
+  shopping-trip mode.
 - Authentication or multi-household support.
 
 ## Anti-goals (a failure even if it "works")
@@ -73,18 +75,30 @@ The owner chose approach 1 with Snap product as the first option.
 ### Entry (Add Item page)
 
 ```
-[ 📸 Snap product ]   <- primary, first
+[ 📸 Snap product ]   <- primary, first (opens the phone camera)
+  or choose from photos    <- small link under it (opens the gallery)
 [ 📷 Scan barcode ]   [ ✏️ Type it ]
 ```
 
 ### Snap flow
 
-1. **Capture with the phone's native camera**, via
-   `<input type="file" accept="image/*" capture="environment">`. This is my call:
+1. **Get the photo from one of two sources**, both as plain file inputs:
+   - *Take photo*: `<input type="file" accept="image/*" capture="environment">`
+     opens the phone's native camera.
+   - *Choose from photos*: the same input **without** `capture` opens the gallery
+     / file picker. One photo at a time. Both feed the same pipeline.
+   Using the native camera is my call:
    it avoids the `getUserMedia` problems seen on this phone (black feed, facingMode
    freeze, lens selection) and gives full-resolution, focused photos. The live
    barcode scanner keeps its own camera code unchanged.
-2. Browser downscales the photo, shows a "Reading label..." state.
+2. Browser downscales the photo, shows a "Reading label..." state. Gallery photos
+   can be very large (12 MP and up) and carry an EXIF rotation, so downscaling
+   must apply the orientation (e.g. `createImageBitmap` with
+   `imageOrientation: "from-image"`) and cope with HEIC/odd formats by showing
+   "That photo format isn't supported" instead of failing silently. A screenshot
+   or a photo of a shop shelf is still just a photo: the AI reads what it can.
+   A picked photo is shown as a thumbnail in the popup so the user can see what
+   was analysed.
 3. `POST /api/products/identify` with the image. The server calls Gemini with a
    structured-output schema and returns:
    `{ name, brand, size, category, barcode (digits if visible), confidence, readable }`.
@@ -129,11 +143,12 @@ Personal Care, Other.
 ### Testing
 
 - Unit: response validation and category normalisation, keyword category rules,
-  image downscale sizing, error mapping.
+  image downscale sizing and orientation, error mapping.
 - API: endpoint tests with a mocked Gemini client (success, low confidence,
   unreadable, malformed JSON, quota error, oversized image).
 - Browser: headless Chromium with a mocked identify endpoint through the whole
-  snap > popup > save > pantry list flow.
+  snap > popup > save > pantry list flow, for both the camera input and the
+  gallery input (file upload with a sample label image, including a rotated one).
 - Manual on the owner's phone: real labels (needs the real key).
 
 ## Left to the builder
