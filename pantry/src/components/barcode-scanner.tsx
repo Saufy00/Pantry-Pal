@@ -4,6 +4,7 @@ import { triggerHaptic } from "@/utils/scan-feedback";
 import {
   buildConstraintAttempts,
   classifyCameraError,
+  describeConstraints,
   findCameraIndex,
   isConstraintError,
   sortCameras,
@@ -67,10 +68,12 @@ export function BarcodeScanner({
 
     // Opens a stream, loosening constraints on Overconstrained/NotFound errors.
     // The first open may show a permission prompt, so it gets a longer timeout.
+    const tried: string[] = [];
     const openStream = async (): Promise<MediaStream> => {
       const timeoutMs = hasPermissionRef.current ? 3000 : 30000;
       let lastErr: unknown;
       for (const constraints of buildConstraintAttempts(targetIdRef.current)) {
+        tried.push(describeConstraints(constraints));
         let timedOut = false;
         try {
           return await new Promise<MediaStream>((resolve, reject) => {
@@ -157,7 +160,11 @@ export function BarcodeScanner({
         setIsSwitching(false);
         const cb = onErrorRef.current;
         if (!cb) return;
-        cb(classifyCameraError(err));
+        const scanErr = classifyCameraError(err);
+        if (scanErr.type === "unknown" && tried.length > 0) {
+          scanErr.message += ` · tried: ${tried.join(" → ")}`;
+        }
+        cb(scanErr);
       }
     };
 

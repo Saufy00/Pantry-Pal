@@ -35,9 +35,10 @@ export function sortCameras<T extends { label: string }>(devices: T[]): T[] {
 
 /** Maps a getUserMedia / driver failure to a user-facing ScanError. */
 export function classifyCameraError(err: unknown): ScanError {
-  const raw =
-    (err as { message?: string } | null)?.message ||
-    (err == null ? "" : String(err));
+  const e = err as { message?: string; constraint?: string } | null;
+  let raw = e?.message || (err == null ? "" : String(err));
+  // OverconstrainedError says which constraint failed; surface it for debugging.
+  if (e?.constraint) raw += ` (constraint: ${e.constraint})`;
   const msg = raw.toLowerCase();
 
   if (msg.includes("not allowed") || msg.includes("permission denied")) {
@@ -77,4 +78,15 @@ export function isConstraintError(err: unknown): boolean {
 export function findCameraIndex(devices: { deviceId: string }[], deviceId?: string | null): number {
   if (!deviceId) return -1;
   return devices.findIndex((d) => d.deviceId === deviceId);
+}
+
+/** Short human label for a constraint set, for error reports. */
+export function describeConstraints(c: MediaStreamConstraints): string {
+  const v = c.video;
+  if (v === true) return "any";
+  if (v && typeof v === "object") {
+    if (v.deviceId) return "deviceId";
+    if (v.facingMode) return "facingMode";
+  }
+  return "custom";
 }

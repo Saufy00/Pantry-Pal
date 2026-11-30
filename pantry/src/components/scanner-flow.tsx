@@ -276,9 +276,10 @@ export function ScannerFlow({ onProductSelected, onQuickAdd }: ScannerFlowProps)
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-black/80 backdrop-blur-md animate-in zoom-in-95 fade-in duration-200">
             <AlertCircle className="w-12 h-12 text-destructive mb-4" />
             <h3 className="text-xl font-bold text-white mb-2">Scanner Error</h3>
-            <p className="text-white/70 text-sm mb-6 max-w-[250px]">
+            <p className="text-white/70 text-sm mb-2 max-w-[250px] break-words">
               {state.message}
             </p>
+            <p className="text-white/40 text-xs font-mono mb-6">build {__BUILD_ID__}</p>
             <div className="flex flex-col gap-3 w-full max-w-[280px]">
               <Button size="lg" className="w-full rounded-xl bg-white text-black hover:bg-white/90" onClick={() => setState({ phase: "scanning" })}>
                 Retry

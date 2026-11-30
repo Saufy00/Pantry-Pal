@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildConstraintAttempts,
   classifyCameraError,
+  describeConstraints,
   findCameraIndex,
   getCameraScore,
   isConstraintError,
@@ -127,5 +128,18 @@ describe("findCameraIndex", () => {
     expect(findCameraIndex(devices, "zzz")).toBe(-1);
     expect(findCameraIndex(devices, "")).toBe(-1);
     expect(findCameraIndex(devices, undefined)).toBe(-1);
+  });
+});
+
+describe("classifyCameraError constraint detail", () => {
+  it("appends the failing constraint from an OverconstrainedError", () => {
+    const err = { name: "OverconstrainedError", message: "", constraint: "deviceId", toString: () => "OverconstrainedError" };
+    expect(classifyCameraError(err).message).toBe("Error: OverconstrainedError (constraint: deviceId)");
+  });
+});
+
+describe("describeConstraints", () => {
+  it("labels each attempt", () => {
+    expect(buildConstraintAttempts("abc").map(describeConstraints)).toEqual(["deviceId", "facingMode", "any"]);
   });
 });
