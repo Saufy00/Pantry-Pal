@@ -3,8 +3,23 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
+import { execSync } from "child_process";
+
+// Short commit id shown in the UI so a stale cached build is easy to spot.
+function buildId(): string {
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA;
+  if (sha) return sha.slice(0, 7);
+  try {
+    return execSync("git rev-parse --short HEAD").toString().trim();
+  } catch {
+    return "dev";
+  }
+}
 
 export default defineConfig({
+  define: {
+    __BUILD_ID__: JSON.stringify(buildId()),
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -53,13 +68,32 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg}"]
+        globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
+        // Don't answer /api/* page navigations with the cached app shell;
+        // let them reach the API (otherwise they render the app's 404 page).
+        navigateFallbackDenylist: [/^\/api\//]
       }
     })
   ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        // Stable vendor chunks: better long-term caching across app updates.
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("framer-motion") || id.includes("motion-dom") || id.includes("motion-utils")) {
+            return "vendor-motion";
+          }
+          if (/node_modules\/(\.pnpm\/)?(react|react-dom|scheduler|wouter)[@/]/.test(id)) {
+            return "vendor-react";
+          }
+        },
+      },
     },
   },
   server: {

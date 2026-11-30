@@ -15,6 +15,8 @@ A shared household pantry tracker. Know what's in stock, what's running low, and
 
 - `DATABASE_URL` — Postgres connection string
 - `SESSION_SECRET` — secret for session signing
+- `GEMINI_API_KEY` — optional, server-side only; enables "Snap product" photo identification (use a free-tier key with no billing; endpoint is rate limited to 10 req/min per IP, photos max ~1.5 MB base64)
+- `GEMINI_MODEL` — optional, default `gemini-2.5-flash`
 - See `.env.example` for all variables
 
 ## Stack

@@ -1,6 +1,7 @@
 import { and, eq, ilike, sql } from "drizzle-orm";
 import { db, itemsTable, shoppingListTable, productsTable } from "@workspace/db";
 import type { InsertItem, InsertShoppingItem } from "@workspace/db";
+import { computeQuantityChange, groupStatusCounts } from "./stock-logic";
 
 export type ItemStatus = "in_stock" | "low" | "out";
 
@@ -150,19 +151,7 @@ export async function adjustItemQuantity(id: number, delta: number) {
   const item = await getItemById(id);
   if (!item) return null;
 
-  const current = parseFloat(item.quantity ?? "0") || 0;
-  const next = Math.max(0, current + delta);
-  
-  let newStatus = item.status;
-  if (item.minThreshold !== null && item.minThreshold !== undefined) {
-    if (next <= 0) {
-      newStatus = "out";
-    } else if (next <= item.minThreshold) {
-      newStatus = "low";
-    } else {
-      newStatus = "in_stock";
-    }
-  }
+  const { quantity: next, status: newStatus } = computeQuantityChange(item, delta);
 
   const rows = await db
     .update(itemsTable)
@@ -241,17 +230,10 @@ export async function getCategorySummary() {
     .from(itemsTable)
     .groupBy(itemsTable.category, itemsTable.status);
 
-  const map = new Map<string, { total: number; inStock: number; low: number; out: number }>();
-  for (const row of rows) {
-    if (!map.has(row.category)) map.set(row.category, { total: 0, inStock: 0, low: 0, out: 0 });
-    const cat = map.get(row.category)!;
-    cat.total += row.count;
-    if (row.status === "in_stock") cat.inStock += row.count;
-    if (row.status === "low") cat.low += row.count;
-    if (row.status === "out") cat.out += row.count;
-  }
-
-  return Array.from(map.entries()).map(([category, counts]) => ({ category, ...counts }));
+  return groupStatusCounts(
+    rows.map((r) => ({ key: r.category, status: r.status, count: r.count })),
+    "category",
+  );
 }
 
 export async function getLocationSummary() {
@@ -264,17 +246,10 @@ export async function getLocationSummary() {
     .from(itemsTable)
     .groupBy(itemsTable.location, itemsTable.status);
 
-  const map = new Map<string, { total: number; inStock: number; low: number; out: number }>();
-  for (const row of rows) {
-    if (!map.has(row.location)) map.set(row.location, { total: 0, inStock: 0, low: 0, out: 0 });
-    const loc = map.get(row.location)!;
-    loc.total += row.count;
-    if (row.status === "in_stock") loc.inStock += row.count;
-    if (row.status === "low") loc.low += row.count;
-    if (row.status === "out") loc.out += row.count;
-  }
-
-  return Array.from(map.entries()).map(([location, counts]) => ({ location, ...counts }));
+  return groupStatusCounts(
+    rows.map((r) => ({ key: r.location, status: r.status, count: r.count })),
+    "location",
+  );
 }
 
 // --- Shopping List Service --- //

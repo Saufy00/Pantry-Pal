@@ -55,6 +55,30 @@ const limiter = rateLimit({
 });
 app.use("/api", limiter);
 
+// Larger JSON limit for photo uploads; must precede the global parser
+// (body-parser skips bodies that are already parsed).
+app.use("/api/products/identify", express.json({ limit: "1.5mb" }));
+app.use("/api/products/identify", (err: any, req: Request, res: Response, next: NextFunction) => {
+  // Body-parser errors on this path never reach the global handler: their
+  // messages/bodies may echo the (photo) payload.
+  if (typeof err?.type === "string" && err.type.startsWith("entity.")) {
+    req.log?.error({ kind: err.type }, "Identify request body rejected");
+    if (err.type === "entity.too.large") {
+      res.status(413).json({ error: "image_too_large" });
+    } else {
+      res.status(400).json({ error: "invalid_image" });
+    }
+    return;
+  }
+  const PARSER_TYPES = ["charset.unsupported", "encoding.unsupported", "request.aborted", "request.size.invalid", "stream.encoding.set"];
+  if (PARSER_TYPES.includes(err?.type)) {
+    req.log?.error({ kind: err.type }, "Identify request body rejected");
+    res.status(400).json({ error: "invalid_image" });
+    return;
+  }
+  next(err);
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
