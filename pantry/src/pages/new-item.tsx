@@ -109,8 +109,10 @@ export default function NewItem() {
           Add a new item to your household stock.
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Scanner Flow */}
+        {/* Scanner Flow sits outside the page form: it renders its own <form> for
+            new products, and a nested <form> makes the browser do a native submit
+            (page reload) instead of running React's onSubmit, so nothing is saved. */}
+        <div className="mb-5">
           <ScannerFlow 
             onProductSelected={(product) => {
               setProductId(product.id ?? null);
@@ -139,6 +141,9 @@ export default function NewItem() {
               toast.success(`"${product.name}" added to pantry!`);
             }}
           />
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
 
           {/* Name */}
           <div className="space-y-2">
