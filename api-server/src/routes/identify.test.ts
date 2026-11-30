@@ -120,4 +120,36 @@ describe("POST /api/products/identify", () => {
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: "too_many_requests" });
   });
+
+  const raw = (headers: Record<string, string>, body: string) =>
+    fetch(`${base}/api/products/identify`, { method: "POST", headers, body });
+
+  const expectInvalid = async (res: Response, leak: string) => {
+    expect(res.status).toBe(400);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ error: "invalid_image" });
+    expect(text).not.toContain(leak);
+  };
+
+  it("maps malformed JSON to 400 invalid_image without leaking input", async () => {
+    await expectInvalid(await raw({ "content-type": "application/json" }, "{bad LEAKME"), "LEAKME");
+  });
+
+  it("answers 400 invalid_image for a text/plain body", async () => {
+    await expectInvalid(await raw({ "content-type": "text/plain" }, "LEAKME"), "LEAKME");
+  });
+
+  it("maps an unsupported charset to 400 invalid_image", async () => {
+    await expectInvalid(
+      await raw({ "content-type": "application/json; charset=utf-7" }, '{"image":"LEAKME"}'),
+      "LEAKME",
+    );
+  });
+
+  it("maps an unsupported content-encoding to 400 invalid_image", async () => {
+    await expectInvalid(
+      await raw({ "content-type": "application/json", "content-encoding": "bogus" }, '{"image":"LEAKME"}'),
+      "LEAKME",
+    );
+  });
 });
