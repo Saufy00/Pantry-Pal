@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader, NotFoundException } from "@zxing/library";
 import { triggerHaptic } from "@/utils/scan-feedback";
+import { classifyCameraError, sortCameras, type ScanError } from "@/utils/camera";
 import { SwitchCamera } from "lucide-react";
 
-export type ScanError = {
-  type: "permission_denied" | "camera_unavailable" | "camera_in_use" | "unknown";
-  message: string;
-};
+export type { ScanError };
 
 export interface BarcodeScannerProps {
   onScan: (barcode: string) => void;
@@ -65,17 +63,7 @@ export function BarcodeScanner({
           const videoDevices = devices.filter(d => d.kind === 'videoinput');
           if (videoDevices.length === 0) throw new Error("No camera devices found.");
           
-          const getCameraScore = (label: string) => {
-            const lower = label.toLowerCase();
-            if (lower.includes('front')) return -100;
-            let score = 0;
-            if (lower.includes('back') || lower.includes('environment') || lower.includes('rear')) score += 50;
-            const match = lower.match(/camera\s*(\d+)/);
-            if (match) score += (20 - parseInt(match[1], 10));
-            return score;
-          };
-          
-          queue = [...videoDevices].sort((a, b) => getCameraScore(b.label) - getCameraScore(a.label));
+          queue = sortCameras(videoDevices);
           setAvailableCameras(queue);
         }
 
@@ -129,16 +117,7 @@ export function BarcodeScanner({
         setIsSwitching(false);
         const cb = onErrorRef.current;
         if (!cb) return;
-        const errMsg = err?.message || err?.toString() || "";
-        const msg = errMsg.toLowerCase();
-        
-        if (msg.includes("not allowed") || msg.includes("permission denied")) {
-          cb({ type: "permission_denied", message: "Camera permission denied." });
-        } else if (msg.includes("not readable") || msg.includes("in use") || msg.includes("concurrent")) {
-          cb({ type: "camera_in_use", message: "Camera is busy or releasing lock. Please try again." });
-        } else {
-          cb({ type: "unknown", message: `Error: ${errMsg}` });
-        }
+        cb(classifyCameraError(err));
       }
     };
 
