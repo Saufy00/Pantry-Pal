@@ -5,6 +5,16 @@ import * as schema from "./schema";
 const { Pool } = pg;
 
 const connectionString = process.env.DATABASE_URL || "";
+
+if (!connectionString) {
+  // Not thrown: importing this module must stay safe for typecheck, builds and
+  // tooling. But a deployment without DATABASE_URL should say so loudly at
+  // startup rather than fail later with an opaque ECONNREFUSED on first query.
+  console.error(
+    "[db] DATABASE_URL is not set. Database queries will fail until it is configured " +
+      "(falling back to an unreachable placeholder connection).",
+  );
+}
 const isLocal = connectionString.includes("localhost") || connectionString.includes("127.0.0.1");
 
 export const pool = new Pool({

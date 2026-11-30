@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { errorResponseBody } from "./lib/errors";
 
 const app: Express = express();
 
@@ -61,14 +62,8 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api", router);
 
 app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
-  const message = err?.message || "Unknown error";
-  const cause = err?.cause?.message || err?.originalError?.message || "No inner cause";
-  if (req.log) {
-    req.log.error(err, "Unhandled error");
-  } else {
-    console.error("Unhandled error:", err);
-  }
-  res.status(500).json({ error: "Internal Server Error", detail: message, cause, fullError: String(err) });
+  (req.log ?? logger).error({ err }, "Unhandled error");
+  res.status(500).json(errorResponseBody("Internal Server Error", err));
 });
 
 export default app;

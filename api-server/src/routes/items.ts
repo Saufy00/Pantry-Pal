@@ -25,6 +25,7 @@ import * as itemsService from "../services/items.service";
 import * as productsService from "../services/products.service";
 import { badRequest, created, noContent, notFound } from "../utils/response";
 import { addSseClient, removeSseClient, broadcast } from "../lib/sse";
+import { errorResponseBody } from "../lib/errors";
 
 const router = Router();
 
@@ -175,10 +176,8 @@ router.post("/items", async (req, res) => {
     broadcast("item:created", { id: item.id });
     return created(res, item);
   } catch (err: any) {
-    req.log.error(err, "Failed to create item");
-    const message = err?.message || "Unknown server error";
-    const cause = err?.cause?.message || err?.originalError?.message || "No inner cause";
-    return res.status(500).json({ error: "Failed to create item", detail: message, cause, fullError: String(err) });
+    req.log.error({ err }, "Failed to create item");
+    return res.status(500).json(errorResponseBody("Failed to create item", err));
   }
 });
 
