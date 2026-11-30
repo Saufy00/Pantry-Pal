@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, CheckCircle2, Circle, Trash2, Package } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/error-state";
 
 export default function Shopping() {
   const queryClient = useQueryClient();
@@ -97,6 +98,16 @@ export default function Shopping() {
         </p>
       </section>
 
+      {(needsRestock.isError && !needsRestock.data) || (customItems.isError && !customItems.data) ? (
+        <ErrorState
+          error={needsRestock.error ?? customItems.error}
+          onRetry={() => {
+            needsRestock.refetch();
+            customItems.refetch();
+          }}
+          isRetrying={needsRestock.isFetching || customItems.isFetching}
+        />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
         {/* Needs Restock Section */}
         <section className="space-y-4">
@@ -189,6 +200,7 @@ export default function Shopping() {
           )}
         </section>
       </div>
+      )}
     </Layout>
   );
 }

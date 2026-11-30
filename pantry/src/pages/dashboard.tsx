@@ -16,6 +16,7 @@ import {
   Layers,
 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
+import { ErrorState } from "@/components/error-state";
 
 const fadeIn = {
   hidden: { opacity: 0, y: 12 },
@@ -98,8 +99,22 @@ export default function Dashboard() {
         </p>
       </section>
 
+      {summary.isError && !summary.data && (
+        <div className="mb-8">
+          <ErrorState
+            error={summary.error}
+            onRetry={() => {
+              summary.refetch();
+              restock.refetch();
+              categories.refetch();
+            }}
+            isRetrying={summary.isFetching}
+          />
+        </div>
+      )}
+
       {/* Summary stat cards */}
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+      <section hidden={summary.isError && !summary.data} className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
         {summary.isLoading
           ? Array.from({ length: 4 }).map((_, i) => (
               <SummaryCardSkeleton key={i} />
@@ -131,7 +146,7 @@ export default function Dashboard() {
       </section>
 
       {/* Empty state when no items exist */}
-      {!summary.isLoading && !hasItems && (
+      {!summary.isLoading && !summary.isError && !hasItems && (
         <EmptyState
           title="Your pantry is empty"
           description="Add your first item to start tracking your household stock."

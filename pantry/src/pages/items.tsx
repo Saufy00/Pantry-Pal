@@ -18,6 +18,7 @@ import {
 import { motion } from "framer-motion";
 import { Search, MapPin, SlidersHorizontal, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { ErrorState } from "@/components/error-state";
 
 type StatusFilter = "all" | "in_stock" | "low" | "out";
 
@@ -205,7 +206,9 @@ export default function Items() {
       </section>
 
       {/* Items List */}
-      {items.isLoading ? (
+      {items.isError && !items.data ? (
+        <ErrorState error={items.error} onRetry={() => items.refetch()} isRetrying={items.isFetching} />
+      ) : items.isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <SkeletonCard key={i} />
